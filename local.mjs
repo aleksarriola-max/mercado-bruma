@@ -1,5 +1,5 @@
-import {apply,automatic,create,names} from './engine.mjs?v=reglas';
-import {roomView} from './view.mjs?v=reglas';
+import {apply,automatic,awaitingBotTrade,botOfferResponse,create} from './engine.mjs?v=salas-2';
+import {roomView} from './view.mjs?v=salas-2';
 
 const storageKey='mercado-bot-table-v2';
 let table;
@@ -28,25 +28,26 @@ function advance(){
   if(game.phase==='discard'){
     const p=game.discard.findIndex((n,i)=>n&&i!==0);
     if(p>0)move(p,automatic(game,p));
-  }else if(game.active!==0) {
+    return;
+  }
+  const response=botOfferResponse(game,i=>i!==0);
+  if(response){
+    move(response.player,response.intent);
+    return;
+  }
+  if(game.active!==0&&!awaitingBotTrade(game)){
     move(game.active,automatic(game,game.active,decisions));
-  }else if(game.phase==='build'){
-    const offer=game.offers.find(o=>o.to!==0&&o.until>Date.now());
-    if(offer){
-      const bot=game.players[offer.to];
-      const value=b=>b.reduce((n,x,g)=>n+x*(g===5?1:game.prices[g]),0);
-      const valid=offer.get.every((n,g)=>n<=bot.hand[g])&&offer.give.every((n,g)=>n<=game.players[offer.from].hand[g]);
-      move(offer.to,{type:valid&&value(offer.give)>=value(offer.get)?'accept':'decline',id:offer.id});
-    }
   }
 }
 
 export function localRequest(path,body){
+  if(path==='checkpoint')return table&&{room:roomView(table,0),token:'local'};
   if(path==='create'){
     const size=body.size===3?3:4;
     const name=String(body.name??'').trim().slice(0,22)||'Invitado';
-    const players=Array.from({length:size},(_,i)=>i?{name:'Mesa '+names[i],bot:true}:{name,bot:false});
+    const players=Array.from({length:size},(_,i)=>i?{bot:true}:{name,bot:false,color:body.color,avatar:body.avatar});
     const game=create(players,Math.random,body.settings);
+    game.players.forEach(({name,color,avatar},i)=>Object.assign(players[i],{name,color,avatar}));
     table={game,code:'LOCAL',size,seq:0,seats:players,rules:game.rules};
     nextBot=Date.now()+700;decisions=0;save();
     return {token:'local',room:roomView(table,0)};

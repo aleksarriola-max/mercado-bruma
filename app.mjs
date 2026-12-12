@@ -1,82 +1,299 @@
-import {cost,goods,objectives} from './engine.mjs?v=reglas';
-import {localRequest} from './local.mjs?v=reglas';
-import {changes,playMotion} from './motion.mjs';
+import {avatars,botLevels,botProfiles,cost,goods,matchFormats,objectives,playerColor,recipeQuote,seasonAt,seasons,seatPalette,specializations} from './engine.mjs?v=salas-2';
+import {localRequest} from './local.mjs?v=salas-2';
+import {changes,playMotion} from './motion.mjs?v=salas-2';
+import {createSound} from './sound.mjs?v=salas-2';
 const base=new URL('./',import.meta.url);
 const standalone=location.protocol==='file:';
 const localMode=standalone||!!document.querySelector('meta[name="mercado-demo"]')||location.hostname.endsWith('.github.io')||new URL(location.href).searchParams.get('local')==='1';
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
 const $=s=>document.querySelector(s);
+const activeMapTarget=selector=>{
+  const stage=app.querySelector('.island-stage');
+  return (stage?.classList.contains('has-3d')?stage.querySelector('.island-markers'):stage)?.querySelector(selector);
+};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph=['♠','✦','❋','▨','◆','¤'];
 const terrain=['#77916a','#d5ab55','#9baa78','#c38063','#849294','#a79a86'];
 const atlas=new URL('art/terrain.jpg',base).href;
 const landHex='47.63,-27.5 47.63,27.5 0,55 -47.63,27.5 -47.63,-27.5 0,-55';
-const color=['#db7863','#91bb91','#e0b955','#a6a5df'];
-const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta'};
+const sound=createSound();
+const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta',fleet:'Nave'};
 const kinds={audit:'Auditoría',roads:'Infraestructura',windfall:'Bonanza',corner:'Acaparamiento',objective:'Objetivo secreto'};
 const ruleLabels={balanced:'Mazo de dados equilibrado',opening:'Sin sietes en las dos primeras rondas',friendly:'Auditor amistoso',pity:'Moneda si tu tirada no te produce',contracts:'Contratos de embarque'};
 const phases={setupPost:'Colocar puesto',setupRoute:'Conectar ruta',roll:'Tirar dados',build:'Comerciar y construir',discard:'Descartar mercancías',audit:'Mover al Auditor',finished:'Partida cerrada'};
 const invite=new URL(location.href).searchParams.get('sala')?.toUpperCase();
-const storage=(localMode?'mercado-local-seat':'mercado-seat')+(invite?'-'+invite:'');
+const recentRoomKey='mercado-recent-room';
+const seatKey=code=>'mercado-seat-'+code;
+const storage=localMode?'mercado-local-seat'+(invite?'-'+invite:'')
+  :invite?'mercado-active-seat-'+invite:'mercado-seat';
 let session;
-try{session=JSON.parse(localStorage.getItem(storage));}catch{}
-let room,selected='',card='',pending=false,toastTimer;
-let camera=0;
+try{session=JSON.parse(localStorage.getItem(storage))??(!localMode&&invite?savedSeat(invite):null);}catch{}
+const guideKey='mercado-guide';
+let guide=localMode&&!session;
+try{
+  const preference=localStorage.getItem(guideKey);
+  if(preference!==null)guide=preference==='on';
+}catch{}
+function setGuide(enabled){
+  guide=enabled;
+  try{localStorage.setItem(guideKey,guide?'on':'off');}catch{}
+}
+let room,selected='',card='',pending=false,polling=false,connectionLost=false,toastTimer;
+let camera=0,preview=null;
+let scene3D,sceneLoading,sceneUnavailable=false;
+let wants3D=new URL(location.href).searchParams.get('visual')!=='relieve';
+try{
+  const boardPreference=localStorage.getItem('mercado-board-view');
+  if(boardPreference!==null)wants3D=boardPreference==='3d';
+}catch{}
+
+function loadIsland(){
+  if(!sceneLoading){
+    sceneLoading=Promise.all([import('./vendor/three.module.min.js'),import('./board3d.mjs?v=salas-2')])
+      .then(([THREE,{createBoard3D}])=>createBoard3D(THREE,{onLoss:fallbackIsland,seatColor:playerColor}));
+  }
+  return sceneLoading;
+}
+function fallbackIsland(){
+  sceneUnavailable=true;
+  scene3D?.dispose();
+  scene3D=null;
+  render();
+}
+function islandMarkers(host,g){
+  const overlay=host.querySelector('.island-markers');
+  const markers=[];
+  const button=(className,label,html,attributes,position)=>{
+    const element=document.createElement('button');
+    element.type='button';
+    element.className=className;
+    element.setAttribute('aria-label',label);
+    element.innerHTML=html;
+    Object.assign(element.dataset,attributes);
+    overlay.append(element);
+    markers.push({element,...position});
+  };
+  const canAudit=g.phase==='audit'&&g.active===room.me||card==='audit';
+  const setup=g.phase==='setupPost'||g.phase==='setupRoute';
+  const type=setup?(g.phase==='setupPost'?'post':'route'):selected;
+  const hand=g.players[room.me].hand;
+  const affordable=setup||type==='route'&&g.free||cost[type]?.every((n,i)=>hand[i]>=n);
+  g.map.tiles.forEach((tile,i)=>{
+    const blocked=i===g.auditor;
+    const audit=canAudit&&!blocked&&tile.g!==-2;
+    const attributes={region:i,gather:tile.g>=0&&tile.vs.some(v=>g.buildings[v]?.p===room.me)?tile.g:''};
+    Object.assign(attributes,audit?{tile:i}:{inspect:''});
+    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · bloqueado':'');
+    button('island-token'+(blocked?' island-audit auditor-piece':'')+([6,8].includes(tile.n)?' island-hot':''),
+      label,`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>`,attributes,{region:i});
+  });
+  for(const {e,g:kind} of g.map.ports){
+    if(kind===-2)continue;
+    button('island-port',kind<0?'Puerto general':'Puerto de '+goods[kind],kind<0?'⚓':glyph[kind],{port:e,inspect:''},{port:e});
+  }
+  for(const id of affordable?g.moves[type]??[]:[]){
+    if(type==='fleet'){
+      const island=g.map.tiles[g.map.lanes[id].tile].island;
+      button('island-spot','Abrir ruta a '+island,'⚓',{place:id,type},{lane:id});
+    } else {
+      button('island-spot'+(preview?.at===id?' preview-site':''),`Construir ${labels[type]} ${id+1}`,
+        type==='route'?'━':'+',type==='route'?{place:id,type}:{place:id,type,crossing:id},type==='route'?{edge:id}:{vertex:id});
+    }
+  }
+  return markers;
+}
+function drawIsland(change){
+  const host=app.querySelector('.island-stage');
+  if(!host||!wants3D||sceneUnavailable){
+    scene3D?.detach();
+    return;
+  }
+  if(typeof ResizeObserver==='undefined'||typeof requestAnimationFrame==='undefined')return;
+  if(!scene3D){
+    loadIsland().then(renderer=>{
+      if(sceneUnavailable||scene3D)return;
+      scene3D=renderer;
+      drawIsland();
+    }).catch(fallbackIsland);
+    return;
+  }
+  const g=room.game;
+  host.querySelector('.island-markers').replaceChildren();
+  const currentPreview=preview&&g.moves[preview.type]?.includes(preview.at)?preview:null;
+  scene3D.mount(host,g,islandMarkers(host,g),currentPreview,change);
+  const cameraControls=app.querySelector('.camera-orbit');
+  if(cameraControls)cameraControls.hidden=false;
+  const toggle=app.querySelector('[data-local=map-style]');
+  if(toggle)toggle.textContent='Mapa ilustrado';
+  const flat=app.querySelector('[data-local=camera]');
+  if(flat)flat.hidden=true;
+}
 function tell(message){
   $('#toast').textContent=message;clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('#toast').textContent='',3600);
 }
-async function request(path,body){
+function showConnection(lost){
+  connectionLost=lost;
+  const banner=$('#connection');
+  if(banner)banner.hidden=!lost||localMode||!session;
+}
+function savedSeat(code){
+  if(!/^[A-F0-9]{6}$/.test(code??''))return null;
+  try{
+    const seat=JSON.parse(localStorage.getItem(seatKey(code)));
+    return seat?.code===code&&seat.token?seat:null;
+  }catch{return null;}
+}
+function recentSeat(){
+  if(localMode)return null;
+  try{return savedSeat(invite??localStorage.getItem(recentRoomKey));}catch{return null;}
+}
+async function request(path,body,current=session){
   if(localMode)return localRequest(path,body);
-  const res=await fetch(new URL('api/'+path,base),{method:body?'POST':'GET',headers:{
-    ...(body?{'Content-Type':'application/json'}:{}),...(session?{Authorization:session.token}:{})},body:body?JSON.stringify(body):undefined});
-  const data=await res.json();
-  if(!res.ok)throw Object.assign(Error(data.error),{status:res.status});
-  return data;
+  const res=await fetch(new URL('api/'+path,base),{method:body?'POST':'GET',signal:AbortSignal.timeout(4500),headers:{
+    ...(body?{'Content-Type':'application/json'}:{}),...(current?{Authorization:current.token}:{})},body:body?JSON.stringify(body):undefined});
+  if(!res.ok){
+    const data=await res.json().catch(()=>null);
+    throw Object.assign(Error(data?.error??'El servidor no respondió. Vuelve a intentarlo.'),{status:res.status});
+  }
+  return res.json();
+}
+async function sendAction(current,body){
+  const path='room/'+current.code+'/action';
+  try{return await request(path,body,current);}catch(error){
+    if(localMode||(error.status&&error.status<500)||session!==current)throw error;
+    showConnection(true);
+    return request(path,body,current);
+  }
 }
 function receive(next){
   if(room&&next.seq<room.seq)return;
   if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
-    if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';}
+    if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';preview=null;}
     const motion=changes(room?.game,next.game);
-    room=next;render();playMotion(motion,next.game);
+    room=next;recordResult(next);render(motion);playMotion(motion,next.game);sound.play(motion);
   }else room=next;
 }
 async function action(a){
   if(pending||!session)return;
+  if(connectionLost){void poll();tell('Esperando la reconexión con la sala.');return;}
+  const current=session,g=room?.game;
+  const expected=g?{phase:g.phase,turn:g.turn,step:g.step}:undefined;
+  const body={...a,expected,key:crypto.randomUUID?.()??Date.now()+'-'+Math.random()};
   pending=true;
   try{
-    const previous=room?.game?.players[room.me].hand;
-    const next=await request('room/'+session.code+'/action',{...a,key:crypto.randomUUID?.()??Date.now()+'-'+Math.random()});
+    const previous=g?.players[room.me].hand;
+    const next=await sendAction(current,body);
+    if(session!==current)return false;
+    showConnection(false);
     receive(next);
-    if(previous&&next.game&&['route','post','exchange','card','barter','ship','discard'].includes(a.type)){
+    if(previous&&next.game&&['route','post','exchange','card','fleet','barter','ship','discard'].includes(a.type)){
       const paid=previous.map((n,i)=>Math.max(0,n-next.game.players[next.me].hand[i]));
       if(paid.some(Boolean))tell('Entregaste '+bundleText(paid)+'.');
     }
     return true;
-  }catch(e){tell(e.message);return false;}
-  finally{pending=false;}
+  }catch(e){
+    if(session===current){
+      if(!localMode&&(!e.status||e.status>=500)){
+        showConnection(true);
+        tell('Se cortó la conexión. La mesa se actualizará al volver.');
+      }else tell(e.message);
+    }
+    return false;
+  }finally{pending=false;}
 }
 function modal(title,markup){
   dialog.innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="quiet" data-local="close" aria-label="Cerrar">×</button></div>'+markup;
   if(!dialog.open)dialog.showModal();
 }
+const journalKey='mercado-journal-v1';
+const achievements={
+  firstWin:['Primer triunfo','Gana una partida.'],
+  explorer:['Cartógrafo','Abre una ruta marítima y termina la partida.'],
+  exporter:['Exportador','Completa dos embarques en una partida.'],
+  builder:['Maestro de obra','Termina con tres bolsas construidas.'],
+  merchant:['Corredor de Bruma','Comercia 15 unidades en una partida de Mercado.'],
+  veteran:['Colonia veterana','Termina cinco partidas.']
+};
+function readJournal(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(journalKey));
+    if(Array.isArray(saved?.records)&&Array.isArray(saved?.earned))return saved;
+  }catch{}
+  return {records:[],earned:[],total:0};
+}
+function matchStats(g,p){
+  const player=g.players[p];
+  return {points:player.points,produced:player.stats?.produced,turns:player.stats?.turns,
+    trades:player.volume,deliveries:player.deliveries,
+    cities:Object.values(g.buildings).filter(b=>b.p===p&&b.level===2).length,
+    fleets:Object.values(g.fleets??{}).filter(owner=>owner===p).length};
+}
+function recordResult({game:g,me,code}){
+  if(!g||g.winner===null)return;
+  const id=g.id??code+'-'+g.turn+'-'+g.map.tiles.map(t=>[t.x,t.y,t.g,t.n]).join('/');
+  const journal=readJournal();
+  if(journal.records.some(item=>item.id===id))return;
+  const stats=matchStats(g,me);
+  const win=g.winner===me,name=g.players[g.winner].name;
+  journal.total=(journal.total??journal.records.length)+1;
+  const earned={firstWin:win,explorer:stats.fleets>0,exporter:stats.deliveries>=2,builder:stats.cities>=3,merchant:!g.bank&&stats.trades>=15,veteran:journal.total>=5};
+  journal.earned=[...new Set([...journal.earned,...Object.keys(earned).filter(k=>earned[k])])];
+  journal.records=[{id,win,name,points:stats.points,round:g.round,format:g.format??'normal',classic:!!g.bank,date:Date.now()},...journal.records].slice(0,30);
+  try{localStorage.setItem(journalKey,JSON.stringify(journal));}catch{}
+}
+function journalMarkup(){
+  const {records,earned,total}=readJournal();
+  const matches=records.length?`<ol class="match-records">${records.map(g=>`<li><b>${g.win?'Victoria':'Ganó '+esc(g.name)}</b><span>${g.points} de influencia · ronda ${g.round} · ${g.classic?'Reserva clásica':'Mercado'} · ${matchFormats[g.format]?.name??'Normal'}</span><time>${new Date(g.date).toLocaleDateString('es')}</time></li>`).join('')}</ol>`:'<p>Tus resultados aparecerán al terminar una partida.</p>';
+  const count=total??records.length;
+  return `<p>${count} ${count===1?'partida terminada':'partidas terminadas'} en este dispositivo</p>${matches}<h3>Logros</h3><ul class="achievement-list">${Object.entries(achievements).map(([key,[name,text]])=>`<li class="${earned.includes(key)?'earned':''}"><b>${name}</b><span>${earned.includes(key)?'Desbloqueado':'Pendiente'} · ${text}</span></li>`).join('')}</ul>`;
+}
+function resultMarkup(g){
+  const stats=matchStats(g,room.me);
+  const labels={points:'Influencia',produced:'Materiales producidos',turns:'Turnos completados',trades:'Unidades comerciadas',deliveries:'Embarques',cities:'Bolsas construidas',fleets:'Rutas marítimas'};
+  return `<dl class="result-stats">${Object.entries(stats).filter(([,n])=>n!==undefined).map(([key,n])=>`<div><dt>${labels[key]}</dt><dd>${n}</dd></div>`).join('')}</dl>
+    <h3>Clasificación final</h3><ol>${g.players.slice().sort((a,b)=>b.points-a.points).map(player=>`<li>${esc(player.name)} · ${player.points} de influencia</li>`).join('')}</ol>`;
+}
+function soundMarkup(){
+  const settings=sound.settings();
+  return `<div class="sound-prefs"><button data-local="sound-toggle" data-channel="music" aria-pressed="${settings.music}">Música ${settings.music?'activada':'desactivada'}</button>
+    <button data-local="sound-toggle" data-channel="effects" aria-pressed="${settings.effects}">Efectos ${settings.effects?'activados':'desactivados'}</button></div>`;
+}
+function readProfile(){
+  try{return JSON.parse(localStorage.getItem('mercado-profile'))??{};}catch{return {};}
+}
+function checkpoint(){
+  const saved=localMode?localRequest('checkpoint'):null;
+  return saved?.room.game?.winner===null?saved:null;
+}
 function home(){
-  return `<section class="landing"><div class="intro"><div class="eyebrow">MESA DE COMERCIO</div>
+  const profile=readProfile();
+  const saved=checkpoint();
+  const recent=recentSeat();
+  return `<section class="landing"><div class="intro"><div class="eyebrow">LA COSTA DE BRUMA</div>
   <h1>El mapa produce.<br><em>El mercado responde.</em></h1>
   <p>Funda puestos, abre rutas y aprovecha los precios para ganar influencia. Cada compra y cada venta mueven el mercado.</p>
+  ${recent?`<section class="saved-table"><div><b>Sala ${recent.code}</b><small>Tu asiento está guardado en este navegador.</small></div><button class="primary" data-local="resume-remote">Volver a la sala</button></section>`:''}
+  ${saved?`<section class="saved-table"><div><b>Partida guardada</b><small>Ronda ${saved.room.game.round} · ${matchFormats[saved.room.game.format]?.name??'Normal'}</small></div><button class="primary" data-local="resume">Continuar partida</button></section>`:''}
   <form id="entry">
-  <label>Tu nombre<input name="name" maxlength="22" placeholder="Invitado" autocomplete="nickname"></label>
+  <label>Tu nombre<input name="name" maxlength="22" placeholder="Invitado" autocomplete="nickname" value="${esc(profile.name??'')}"></label>
   <details class="room-options"><summary>Configurar mesa</summary><label>Plazas<select name="size"><option value="4">4 colonias</option><option value="3">3 colonias</option></select></label><label class="mode-choice"><input name="classic" type="checkbox"> Usar reglas de reserva clásica</label><div class="rules-options">${Object.entries(ruleLabels).map(([key,label])=>`<label><input name="${key}" type="checkbox" checked> ${label}</label>`).join('')}</div></details>
-  <div class="entry-buttons"><button name="mode" value="solo" class="primary">${localMode?'Jugar en este dispositivo':'Jugar con bots'} <span>↗</span></button>${localMode?'':'<button name="mode" value="host">Crear sala privada</button>'}</div>
+  <label>Duración<select name="format">${Object.entries(matchFormats).map(([key,item])=>`<option value="${key}" ${key==='normal'?'selected':''}>${item.name} · ${item.goal} de influencia</option>`).join('')}</select></label>
+  <details class="room-options profile-options"><summary>Avatar y color</summary>
+    <label>Avatar<select name="avatar">${Object.entries(avatars).map(([key,icon])=>`<option value="${key}" ${profile.avatar===key?'selected':''}>${icon} · ${({anchor:'Ancla',sun:'Sol',shell:'Concha',star:'Estrella',wave:'Ola',compass:'Brújula'})[key]}</option>`).join('')}</select></label>
+    <label>Color<select name="color">${Object.entries(seatPalette).map(([key,item])=>`<option value="${key}" ${profile.color===key?'selected':''}>${item.name}</option>`).join('')}</select></label>
+  </details>
+  <label class="bot-level">Dificultad de rivales<select name="botLevel">${Object.entries(botLevels).map(([key,label])=>`<option value="${key}" ${key==='normal'?'selected':''}>${label}</option>`).join('')}</select></label>
+  <div class="entry-buttons"><button name="mode" value="solo" class="primary">${saved?'Nueva partida':localMode?'Jugar en este dispositivo':'Jugar con bots'} <span>↗</span></button>${localMode?'':'<button name="mode" value="host">Crear sala privada</button>'}</div>
   <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
   </form></div><div class="cover" aria-hidden="true"><div class="cover-light"></div><div class="harbor-caption"><i></i> La costa de Bruma</div></div></section>`;
 }
 function lobby(){
   return `<section class="lobby"><div class="eyebrow">SALA PRIVADA</div><h1>${room.code}</h1><p>Comparte el enlace con tus amigos. Los bots ocuparán los asientos libres.</p>
+  <p>${matchFormats[room.rules.format]?.name??'Normal'} · ${matchFormats[room.rules.format]?.goal??10} de influencia</p>
   <p class="lobby-rules">${Object.entries(room.rules).filter(([key,enabled])=>enabled&&ruleLabels[key]).map(([key])=>ruleLabels[key]).join(" · ")||"Reglas clásicas de producción"}</p>
-  <ul>${Array.from({length:room.size},(_,i)=>`<li style="--seat:${color[i]}"><i></i>${esc(room.seats[i]?.name??'Asiento libre')}${i===0?' <small>Anfitrión</small>':''}</li>`).join('')}</ul>
+  <ul>${Array.from({length:room.size},(_,i)=>`<li style="--seat:${playerColor(room.seats[i],i)}"><i>${avatars[room.seats[i]?.avatar]??''}</i>${esc(room.seats[i]?.name??'Asiento libre')}${i===0?' <small>Anfitrión</small>':''}</li>`).join('')}</ul>
   <button class="primary" data-local="invite">Copiar enlace</button> ${room.me===0?'<button data-act="start">Abrir mesa</button>':'<p>Esperando al anfitrión…</p>'}</section>`;
 }
 function shoreline({edges,vertices,tiles}){
@@ -124,57 +341,79 @@ function mapCamera(vertices){
   return {plane,upright,left,top,width,height,depth:camera===2?0:19};
 }
 function map(g){
-  const type=g.phase==='setupPost'?'post':g.phase==='setupRoute'?'route':selected;
-  const coastPath=shoreline(g.map);
+  const setup=g.phase==='setupPost'||g.phase==='setupRoute';
+  const type=setup?(g.phase==='setupPost'?'post':'route'):selected;
+  const hand=g.players[room.me].hand;
+  const affordable=setup||type==='route'&&g.free||cost[type]?.every((n,i)=>hand[i]>=n);
+  const coastPath=[undefined,...(g.map.lanes??[]).map(lane=>lane.tile)].map(island=>shoreline({
+    ...g.map,edges:g.map.edges.filter(edge=>island===undefined?edge.tiles.every(i=>!g.map.tiles[i].island):edge.tiles.includes(island))
+  })).join('');
   const {plane,upright,left,top,width,height,depth}=mapCamera(g.map.vertices);
   const targets=g.phase==='audit'||card==='audit';
   const line=(e,style,extra='')=>`<line x1="${g.map.vertices[e.a].x}" y1="${g.map.vertices[e.a].y}" x2="${g.map.vertices[e.b].x}" y2="${g.map.vertices[e.b].y}" class="${style}" ${extra}/>`;
   const focus='tabindex="0" role="button"';
   const tiles=g.map.tiles.map((t,i)=>{
     const j=t.g<0?5:t.g;
-    const trigger=targets&&i!==g.auditor;
+    const trigger=targets&&i!==g.auditor&&t.g!==-2;
     const column=j%3,row=Math.floor(j/3);
-    return `<g class="tile ${trigger?'target':''}" transform="translate(${t.x} ${t.y})" data-region="${i}" data-gather="${t.vs.some(v=>g.buildings[v]?.p===room.me)&&t.g>=0?t.g:''}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${goods[t.g]??'Tierras yermas'} ${t.n||''}"`:''}>
-    <polygon points="${landHex}" fill="${terrain[j]}"/>
+    return `<g class="tile ${trigger?'target':''}" transform="translate(${t.x} ${t.y})" data-region="${i}" data-gather="${t.vs.some(v=>g.buildings[v]?.p===room.me)&&t.g>=0?t.g:''}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${t.g===-2?t.island+' · sin explorar':goods[t.g]??'Tierras yermas'} ${t.n||''}"`:`data-inspect ${focus} aria-label="${t.g===-2?t.island+' · sin explorar':goods[t.g]??'Tierras yermas'} ${t.n||''}"`}>
+    <g transform="scale(${t.island?39/55:1})" class="${t.g===-2?'fog-tile':''}"><polygon points="${landHex}" fill="${terrain[j]}"/>
     <g clip-path="url(#hex-clip)" class="terrain-art">
       <svg x="-49" y="-56" width="98" height="112" viewBox="${column*100+5} ${row*100+5} 90 90" preserveAspectRatio="none" overflow="hidden"><image href="${atlas}" x="0" y="0" width="300" height="200" preserveAspectRatio="none"/></svg>
       <rect x="-49" y="-56" width="98" height="112" fill="url(#terrain-light)"/>
     </g>
-    <polygon class="terrain-rim" points="${landHex}"/>
-    <text x="0" y="-28" class="tile-crest">${j===5?'≈':glyph[j]}</text>
+    <polygon class="terrain-rim" points="${landHex}"/></g>
+    <text x="0" y="-28" class="tile-crest">${t.g===-2?'?':j===5?'≈':glyph[j]}</text>
     ${t.n?`<g transform="translate(0 12) ${upright}"><circle r="14" class="chip"/><text y="4" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="10" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text></g>`:''}
     ${g.auditor===i?`<g transform="translate(21 -19) ${upright}" class="auditor-piece"><circle r="12" fill="#381f37"/><text y="4" class="auditor">A</text></g>`:''}</g>`;
   }).join('');
-  const ports=g.map.ports.map(({g:j,e:id})=>{
+  const ports=g.map.ports.filter(port=>port.g!==-2).map(({g:j,e:id})=>{
     const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
     const dx=x-t.x,dy=y-t.y;
     const px=x+dx*.72,py=y+dy*.72;
     const angle=Math.atan2(dy,dx)*180/Math.PI;
-    return `<g data-port="${id}"><title>${j<0?'Puerto general':'Puerto de '+goods[j]}</title><g transform="translate(${x} ${y}) rotate(${angle})" class="pier"><path d="M-3 -4H28V4H-3Z"/><path d="M3 -4V4m5-8v8m5-8v8m5-8v8m5-8v8"/></g><g transform="translate(${px} ${py}) ${upright}"><circle r="9.5" class="harbor-buoy"/><text y="4" class="port">${j<0?'⚓':glyph[j]}</text></g></g>`;
+    return `<g data-port="${id}" data-inspect ${focus} aria-label="${j<0?'Puerto general':'Puerto de '+goods[j]}"><title>${j<0?'Puerto general':'Puerto de '+goods[j]}</title><g transform="translate(${x} ${y}) rotate(${angle})" class="pier"><path d="M-3 -4H28V4H-3Z"/><path d="M3 -4V4m5-8v8m5-8v8m5-8v8m5-8v8"/></g><g transform="translate(${px} ${py}) ${upright}"><circle r="9.5" class="harbor-buoy"/><text y="4" class="port">${j<0?'⚓':glyph[j]}</text></g></g>`;
   }).join('');
-  const roads=Object.entries(g.routes).map(([id,p])=>line(g.map.edges[id],'route',`style="--seat:${color[p]}" data-route-id="${id}"`)).join('');
+  const roads=Object.entries(g.routes).map(([id,p])=>line(g.map.edges[id],'route',`style="--seat:${playerColor(g.players[p],p)}" data-route-id="${id}"`)).join('');
   const buildings=Object.entries(g.buildings).sort(([a],[b])=>{
     const va=g.map.vertices[a],vb=g.map.vertices[b];
     return camera===2?va.y-vb.y:va.y-vb.y+(camera===0?-.23:.23)*(va.x-vb.x);
   }).map(([id,b])=>{
     const {x,y}=g.map.vertices[id];
     const tall=b.level===2;
-    return `<g transform="translate(${x} ${y}) ${upright}" class="building" data-building-id="${id}" style="--seat:${color[b.p]}"><title>${esc(g.players[b.p].name)} · ${tall?'Bolsa':'Puesto'}</title>
+    return `<g transform="translate(${x} ${y}) ${upright}" class="building" data-building-id="${id}" style="--seat:${playerColor(g.players[b.p],b.p)}"><title>${esc(g.players[b.p].name)} · ${tall?'Bolsa':'Puesto'}</title>
       <ellipse class="piece-shadow" cx="1" cy="6" rx="13" ry="5"/>
       <g class="piece-body"><path class="piece-wall" d="${tall?'M-10 6V-7L0-11 11-6V5L1 11Z':'M-8 5V-4L0-8 8-4V4L0 9Z'}"/>
       <path class="piece-side" d="${tall?'M1 11V-2L11-6V5Z':'M0 9V0L8-4V4Z'}"/>
       <path class="piece-roof" d="${tall?'M-13-6 0-16 13-7 1 0Z':'M-10-4 0-12 10-4 0 1Z'}"/>
       <path class="piece-door" d="M-5 5v-5l3 1v6Z"/>${tall?'<path class="piece-spire" d="M0-15v-8l7 2-7 2"/>':''}</g></g>`;
   }).join('');
-  const moves=(g.moves[type]??[]).map(id=>{
+  const waterways=(g.map.lanes??[]).map((lane,id)=>{
+    const {a,b}=g.map.edges[lane.port];
+    const x=(g.map.vertices[a].x+g.map.vertices[b].x)/2,y=(g.map.vertices[a].y+g.map.vertices[b].y)/2;
+    const to=g.map.vertices[lane.landing];
+    const owner=g.fleets?.[id],open=type==='fleet'&&affordable&&g.moves.fleet.includes(id);
+    const planned=preview?.type==='fleet'&&preview.at===id;
+    const label=g.map.tiles[lane.tile].island;
+    return `<g ${open?`data-place="${id}" data-type="fleet" ${focus} aria-label="Abrir ruta a ${label}"`:''}>
+      <line class="naval-line ${planned?'naval-preview':''}" x1="${x}" y1="${y}" x2="${to.x}" y2="${to.y}" style="--fleet:${(owner!==undefined?playerColor(g.players[owner],owner):undefined)??(open?'#ffe596':'#aed5dc')}"/>
+      ${open||owner!==undefined?`<g transform="translate(${(x+to.x)/2} ${(y+to.y)/2}) ${upright}"><circle r="12" class="harbor-buoy"/><text y="4" class="port">⚓</text></g>`:''}
+      </g>`;
+  }).join('');
+  const moves=(affordable&&type!=='fleet'?g.moves[type]??[]:[]).map(id=>{
     if(type==='route'){
       const e=g.map.edges[id];
       const a=g.map.vertices[e.a],b=g.map.vertices[e.b];
-      return `<g class="candidate-route" data-place="${id}" data-type="route" ${focus} aria-label="Construir ruta ${id+1}">${line(e,'candidate cand-route')}<circle cx="${(a.x+b.x)/2}" cy="${(a.y+b.y)/2}" r="13" class="route-touch"/></g>`;
+      return `<g class="candidate-route ${preview?.at===id?'preview-site':''}" data-place="${id}" data-type="route" ${focus} aria-label="Construir ruta ${id+1}">${line(e,'candidate cand-route')}<circle cx="${(a.x+b.x)/2}" cy="${(a.y+b.y)/2}" r="13" class="route-touch"/></g>`;
     }
     const {x,y}=g.map.vertices[id];
-    return `<circle class="candidate cand-vertex" cx="${x}" cy="${y}" r="8" data-place="${id}" data-crossing="${id}" data-type="${type}" ${focus} aria-label="Construir ${labels[type]} ${id+1}"/>`;
+    return `<circle class="candidate cand-vertex ${preview?.at===id?'preview-site':''}" cx="${x}" cy="${y}" r="8" data-place="${id}" data-crossing="${id}" data-type="${type}" ${focus} aria-label="Construir ${labels[type]} ${id+1}"/>`;
   }).join('');
+  const ghost=preview&&preview.type!=='fleet'&&g.moves[preview.type]?.includes(preview.at)
+    ?preview.type==='route'
+      ?line(g.map.edges[preview.at],'planned-route')
+      :`<path class="planned-building" transform="translate(${g.map.vertices[preview.at].x} ${g.map.vertices[preview.at].y}) ${upright}" d="${preview.type==='post'?'M-9 9V-2L0-10 9-2V9Z':'M-13 9V-4L0-13 13-4V9Z'}"/>`
+    :'';
   return `<svg class="map" viewBox="${left} ${top} ${width} ${height}" aria-label="Tablero de Mercado" style="--elapsed:-${(performance.now()/1000).toFixed(2)}s">
   <defs>
     <clipPath id="hex-clip"><polygon points="${landHex}"/></clipPath>
@@ -195,7 +434,7 @@ function map(g){
   ${Array.from({length:depth?10:0},(_,i)=>`<use href="#coastline" class="cliff-face" transform="translate(0 ${depth-i*2}) ${plane}"/>`).join('')}
   <g transform="${plane}">
     <use href="#coastline" class="island-bank"/>
-    ${tiles}${ports}${roads}${buildings}${moves}
+    ${waterways}${tiles}${ports}${roads}${buildings}${moves}${ghost}
   </g>
   <g opacity=".7"><text x="${left+width-29}" y="${top+40}" class="compass">✧</text><text x="${left+width-29}" y="${top+17}" class="port">N</text></g>
   <use href="#boat" class="sailing sail-north" x="${left+30}" y="${top+height*.33}"/><use href="#boat" class="sailing sail-south" x="${left+width-38}" y="${top+height*.72}"/>
@@ -213,24 +452,92 @@ function priceMove(history){
 const bundleText=b=>b.map((n,i)=>n?`${n} ${goods[i]??'monedas'}`:'').filter(Boolean).join(' + ');
 const dicePips=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
 function die(n){
-  return `<span class="die" role="img" aria-label="Dado: ${n}">${dicePips[n].map(cell=>`<i style="grid-area:${Math.ceil(cell/3)}/${(cell-1)%3+1}"></i>`).join('')}</span>`;
+  const sides=[1,2,3,4,5,6].filter(value=>value!==n&&value!==7-n);
+  const faces=[n,7-n,sides[0],7-sides[0],sides[1],7-sides[1]];
+  return `<span class="die die-shell" role="img" aria-label="Dado de ${n}"><span aria-hidden="true" class="die-cube">${faces.map((value,i)=>
+    `<span class="die-face face-${i}">${dicePips[value].map(cell=>`<i style="grid-area:${Math.ceil(cell/3)}/${(cell-1)%3+1}"></i>`).join('')}</span>`).join('')}</span></span>`;
 }
-const buildInfo={route:'Extiende tu red.',post:'Produce 1 por terreno vecino · +1 influencia.',exchange:'Mejora un puesto · produce el doble · +1 influencia.',card:'Roba una carta de influencia.'};
+
+const buildInfo={route:'Extiende tu red.',post:'Produce 1 por terreno vecino · +1 influencia.',exchange:'Mejora un puesto · produce el doble · +1 influencia.',card:'Roba una carta de influencia.',fleet:'Controla el puerto de salida para explorar y fundar en otra isla.'};
 function construction(g,p,build){
-  return `<div class="build-list">${Object.entries(cost).map(([kind,recipe])=>{
+  return `<div class="build-list">${Object.entries(cost).filter(([kind])=>kind!=='fleet'||g.map.lanes?.length).map(([kind,recipe])=>{
     const free=kind==='route'&&g.free;
     const missing=free?[]:recipe.map((n,i)=>Math.max(0,n-p.hand[i]));
     const available=kind==='card'?g.deckCount:g.moves[kind].length;
+    const chosen=selected===kind;
+    const cardReady=kind==='card'&&!missing.some(Boolean);
+    const plan=chosen&&build?recipeQuote(g,room.me,kind):null;
+    const help=chosen&&build&&missing.some(Boolean)?`<div class="recipe-help">
+      ${plan?.blocked.length?`<small>Ya vendiste ${plan.blocked.map(i=>goods[i]).join(', ')} esta ronda.</small>`:plan?`<small>${plan.total} ¤ por lo que falta · tienes ${p.coins} ¤</small><button type="button" data-local="recipe-buy" ${p.coins<plan.total?'disabled':''}>Comprar faltantes</button>`:`<button type="button" data-local="barter" data-recipe="${kind}">Buscar intercambio</button>`}
+      <button type="button" data-local="offer" data-recipe="${kind}">Negociar</button>
+    </div>`:'';
     const hint=missing.some(Boolean)?'Falta '+bundleText(missing):build&&!available?(kind==='card'?'Mazo agotado':'Sin ubicación disponible'):build?'Disponible':buildInfo[kind];
-    return `<div class="recipe ${selected===kind?'chosen':''}"><div><b>${labels[kind]}</b><small aria-label="Coste ${free?'gratis':bundleText(recipe)}">${free?'Gratis · '+g.free+' restantes':recipe.map((n,i)=>n?`<span class="material ${p.hand[i]<n?'short':''}" title="${goods[i]}: tienes ${p.hand[i]} de ${n}">${glyph[i]} ${n}</span>`:'').join(' ')}</small><span class="recipe-hint">${hint}</span></div><button aria-label="${kind==='card'?'Comprar carta':'Construir '+labels[kind]}" data-${kind==='card'?'local="buy-card"':'pick="'+kind+'"'} ${!build||!available||missing.some(Boolean)?'disabled':''}>${selected===kind?'Cancelar':kind==='card'?'Comprar':'Elegir'}</button></div>`;
+    return `<div class="recipe ${selected===kind?'chosen':''}"><div><b>${labels[kind]}</b><small aria-label="Coste ${free?'gratis':bundleText(recipe)}">${free?'Gratis · '+g.free+' restantes':recipe.map((n,i)=>n?`<span class="material ${p.hand[i]<n?'short':''}" title="${goods[i]}: tienes ${p.hand[i]} de ${n}">${glyph[i]} ${n}</span>`:'').join(' ')}</small><span class="recipe-hint">${hint}</span></div><button aria-label="${kind==='card'?'Comprar carta':'Construir '+labels[kind]}" data-pick="${kind}" ${!build||!available?'disabled':''}>${cardReady?'Comprar':chosen?'Cancelar':'Elegir'}</button>${help}</div>`;
   }).join('')}</div>`;
 }
 function reserve(g,build){
   return `<section class="panel reserve"><div class="panel-head"><h2>Reserva</h2></div><div class="reserve-stock">${goods.map((name,i)=>`<div><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><span>${name}</span><b>${g.bank[i]}</b></div>`).join('')}</div><p>Entrega 4 iguales por 1. Los puertos reducen el coste a 3 o 2.</p><button class="primary" data-local="barter" ${!build?'disabled':''}>Intercambiar</button></section>`;
 }
+function rulesGuide(g){
+  const bank=g?.bank;
+  const tableRules=g?bank
+    ?'Cambia 4 unidades iguales por 1 de la reserva. Un puerto general mejora la tasa a 3:1 y uno especializado a 2:1 para su material. Si una tirada no alcanza para todos los beneficiarios de un material, nadie lo recibe. Si hay un solo beneficiario, recibe lo que queda.'
+    :'Compra y vende en el mercado. Cada unidad negociada mueve el precio. Puedes comprar o vender cada tipo de material en una ronda, en una sola dirección. Los puertos mejoran tu cotización.'
+    :'En Mercado usas monedas para comprar y vender. En Reserva clásica cambias materiales con la reserva a una tasa de 4:1 o mejor si tienes un puerto.';
+  return `<ol class="rules">
+    <li>Coloca dos puestos y conecta una ruta a cada uno. El segundo puesto te da un material de cada región vecina que produce.</li>
+    <li>Si sale el número de una región, cada puesto vecino cobra un material y cada bolsa cobra dos.</li>
+    <li>${tableRules} También puedes enviar ofertas a otros jugadores.</li>
+    <li>Las rutas abren nuevos cruces. Cada puesto vale 1 de influencia y cada bolsa vale 2. Cada distinción vale 2.</li>
+    <li>Con un 7, quien tiene ocho materiales o más descarta la mitad, redondeando hacia abajo. Mueve al Auditor para bloquear una región y, si puedes, toma un material de un rival vecino.</li>
+    <li>Las cartas de influencia se pueden jugar a partir de tu siguiente turno. Juega como máximo una por turno. Los objetivos secretos se revelan si completan tu victoria.</li>
+    ${g?.map.lanes?.length?'<li>Construye una nave desde el puerto de salida para explorar una isla. Después puedes fundar un puesto en el desembarcadero. Al mejorar un puesto, elige la especialización de su bolsa.</li>':''}
+    ${g?.rules.contracts?'<li>Si tienes un puesto o bolsa en un puerto habilitado, puedes entregar la carga de un contrato para ganar monedas e influencia.</li>':''}
+    <li>Ganas al reunir ${g?.goal??10} de influencia durante tu turno.</li>
+  </ol>`;
+}
+function coach(g){
+  if(!guide||g.winner!==null)return '';
+  const mine=g.active===room.me;
+  const discard=g.phase==='discard'&&g.discard[room.me];
+  const [title,detail,target]=discard
+    ?['Descarta materiales','Elige qué entregar. Conserva los materiales de tu próxima construcción.','[data-local=discard]']
+    :!mine||g.phase==='discard'
+    ?['Revisa tu producción','Toca los números del mapa para ver qué regiones producen. Las tiradas de tus rivales también pueden llenar tu almacén.','[data-inspect]']
+    :g.phase==='setupPost'
+    ?['Funda tu puesto','Mira los números y los materiales de los cruces. Tener varios materiales cerca te da más opciones. Colocar el puesto inicial es gratis.','[data-place]']
+    :g.phase==='setupRoute'
+    ?['Conecta tu puesto','Elige un tramo que apunte hacia un cruce donde puedas construir después. Esta ruta también es gratis.','[data-place]']
+    :g.phase==='roll'
+    ?['Tira los dados','Mira qué regiones coinciden con el resultado y revisa qué llegó al almacén.','[data-act=roll]']
+    :g.phase==='audit'||card==='audit'
+    ?['Mueve al Auditor','Elige una región para bloquear su producción. Si un rival tiene un puesto vecino, puedes quitarle un material.','[data-tile]']
+    :selected==='card'
+    ?['Consigue una carta','Revisa el coste y consigue los materiales que falten. Pulsa Comprar para confirmar. Puedes consultar la carta en tu mano.','.recipe.chosen button']
+    :selected
+    ?['Prepara tu construcción',`Revisa la receta. Si te faltan materiales, ${g.bank?'busca un intercambio o negocia':'consulta el precio de comprarlos o negocia'}. Cuando puedas pagar, elige un lugar y confirma.`,'[data-place],.recipe.chosen button']
+    :['Elige qué construir','Abre una receta para ver el coste y los materiales que ya tienes. También puedes ceder el turno y guardar lo que tienes.','[data-pick]:enabled'];
+  const previewTarget=preview?'[data-local=placement-confirm]':target;
+  return `<section class="turn-guide" aria-label="Guía de partida">
+    <div><b>${title}</b><p>${detail}</p></div>
+    <button data-local="guide-focus" data-target="${previewTarget}">Ir a la jugada</button>
+    <button class="quiet" data-local="guide-toggle">Ocultar guía</button>
+  </section>`;
+}
 function game(g){
   const me=room.me,p=g.players[me],active=g.active===me,build=active&&g.phase==='build';
   const owner=g.players[g.active];
+  const inventory=`<section class="inventory-dock" aria-label="Tu almacén"><span class="dock-title">Tu almacén</span><div class="inventory" data-inventory>${p.hand.slice(0,g.bank?5:6).map((n,i)=>`<div data-cargo="${i}" aria-label="${n} ${goods[i]??'monedas'}"><span class="good" style="--good:${terrain[i]??'#e0b955'}" aria-hidden="true">${glyph[i]}</span><b>${n}</b><small>${goods[i]??'Monedas'}</small></div>`).join('')}</div></section>`;
+  const canPreview=preview&&active&&g.moves[preview.type]?.includes(preview.at);
+  const freePlacement=g.phase!=='build'||preview?.type==='route'&&g.free;
+  const chooseSpecialty=canPreview&&preview.type==='exchange'&&g.harvest;
+  const specialtyPicker=chooseSpecialty?`<label class="specialty-picker">Especialización
+    <select name="specialty"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}">${entry.name}</option>`).join('')}</select>
+    <small id="specialty-benefit">La especialización se mantiene toda la partida.</small></label>`:'';
+  const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
+    ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${chooseSpecialty?'disabled':''}>Confirmar</button></div>`:'';
+
+
   const message=g.winner!==null?`${g.players[g.winner].name} ganó con ${g.players[g.winner].points} de influencia.${g.goals?.length?' Reveló '+g.goals.join(' y ')+'.':''}`:g.phase==='discard'&&g.discard[me]?`Descarta ${g.discard[me]} mercancías.`:!active?`Turno de ${owner.name}`:({
     setupPost:'Selecciona un cruce para fundar tu puesto.',
     setupRoute:'Selecciona un tramo junto a tu puesto.',
@@ -239,40 +546,59 @@ function game(g){
     audit:'Selecciona una región para mover al Auditor.',
     discard:'Esperando los descartes.'
   }[g.phase]);
+  const ownedSpecialties=Object.values(g.buildings).flatMap(b=>b.p===me&&b.specialty?[specializations[b.specialty]?.name]:[]);
+  const event=seasonAt(g);
+  const announced=seasonAt(g,g.round+1);
+  const tideWarning=event||announced?`<section class="season-report" aria-label="Eventos de temporada">${[event,announced].filter(Boolean).map(id=>`<div><small>${id===event?'Esta ronda':'Próxima ronda'}</small><b>${seasons[id].name}</b><span>${seasons[id].effect}</span></div>`).join('')}</section>`:'';
+  const marketBulletin=g.marketNews?.length?`<p class="market-bulletin">${g.marketNews.map(m=>`${goods[m.g]} ${m.delta>0?'↑':'↓'} · cosecha ${m.supply}, pedidos ${m.demand}`).join(' · ')}</p>`:'';
   const incoming=g.offers.filter(o=>o.to===me);
   const outgoing=g.offers.filter(o=>o.from===me);
   return `<div class="table">
-  <div class="table-heading"><div><div class="eyebrow">${g.bank?'RESERVA CLÁSICA':localMode?'MESA LOCAL':'MESA '+room.code}</div><h1>La costa de Bruma</h1></div><div class="round"><span>RONDA</span><b>${String(g.round).padStart(2,'0')}</b></div></div>
-  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${color[i]}"><i></i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías${g.bank?'':' · '+p.coins+' ¤'}${p.bot?' · Bot':''}</span></div><strong title="Influencia">${p.points}<small>/10</small></strong></div>`).join('')}</div>
-  ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="new-game">Nueva partida</button></section>`:''}
-  <div class="columns"><section class="board-pane"><div class="board-top"><span>${phases[g.phase]}</span><div class="camera-tools"><span id="clock"></span><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa" title="Cambiar ángulo del mapa">${['Vista 3D ↺','Vista 3D ↻','Vista aérea'][camera]}</button></div></div>${map(g)}<div id="map-tip" class="map-tip" hidden></div><div class="board-bottom"><span>${esc(message)}</span><div class="actions">${g.lastDice.map(n=>die(n)).join('')}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div></section>
-  <aside class="side">${g.bank?reserve(g,build):`<section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} ¤ por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div></section>`}
-  <section class="panel hand"><div class="panel-head"><h2>Tu almacén</h2><span>${g.bank?p.count+' materiales':p.coins+' ¤'}</span></div><div class="inventory" data-inventory>${p.hand.slice(0,5).map((n,i)=>`<div data-cargo="${i}" title="${goods[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><b>${n}</b></div>`).join('')}</div><h3 class="construction-header">Construcción</h3>${construction(g,p,build)}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
-  ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Entrega la carga desde un puerto general o del producto principal. Cada envío paga 2 ¤ y 1 de influencia. Los contratos se renuevan cada ronda.</p><div class="freight-list">${g.freight.map((o,i)=>`<article><span class="good" style="--good:${terrain[o.g]}">${glyph[o.g]}</span><div><b>${goods[o.g]}</b><small>${bundleText(o.cargo)}</small></div>${o.owner===null?`<button data-act="ship" data-at="${i}" ${g.shipments[i]?'':'disabled'}>Embarcar</button>`:`<span class="delivered">Enviado por ${esc(g.players[o.owner].name)}</span>`}</article>`).join('')}</div></section>`:''}
-  ${incoming.length?`<section class="panel offers"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
+  <div class="table-heading"><div><div class="eyebrow">${g.bank?'RESERVA CLÁSICA':localMode?'MESA LOCAL':'MESA '+room.code}</div><h1>La costa de Bruma</h1></div><div class="round"><span>${matchFormats[g.format]?.name??'Normal'} · RONDA</span><b>${String(g.round).padStart(2,'0')}</b></div></div>
+  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${playerColor(p,i)}"><i aria-hidden="true">${avatars[p.avatar]??''}</i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías${g.bank?'':' · '+p.coins+' ¤'}${p.bot?' · '+(botProfiles[p.role]?.label??'Bot'):''}</span></div><strong title="Influencia">${p.points}<small>/${g.goal??10}</small></strong></div>`).join('')}</div>
+  ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="results">Ver estadísticas</button><button data-local="new-game">Nueva partida</button></section>`:''}
+  ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
+  ${tideWarning}
+  ${coach(g)}
+  <div class="columns"><section class="board-pane"><div class="board-top"><span>${phases[g.phase]}</span><div class="camera-tools"><span id="clock"></span><div class="camera-orbit" hidden>
+    <button type="button" data-local="orbit-left" aria-label="Girar el mapa a la izquierda">↶</button>
+    <button type="button" data-local="orbit-right" aria-label="Girar el mapa a la derecha">↷</button>
+    <button type="button" data-local="map-in" aria-label="Acercar el mapa">+</button>
+    <button type="button" data-local="map-out" aria-label="Alejar el mapa">−</button>
+    <button type="button" data-local="map-reset" aria-label="Restablecer la cámara">⌂</button>
+    </div><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa">${['Relieve ↺','Relieve ↻','Vista aérea'][camera]}</button>
+    ${sceneUnavailable?'':'<button type="button" data-local="map-style">Mapa 3D</button>'}</div></div>
+    <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${confirmation}<div class="board-bottom"><span>${esc(message)}</span><div class="actions">${g.lastDice.map(n=>die(n)).join('')}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div></section>
+  <aside class="side">${g.bank?reserve(g,build):`<section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} ¤ por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}
+  <section class="panel hand"><h2 class="construction-header">Construcción</h2>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
+  ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Los contratos costeros salen de un puerto general o del producto principal. Los insulares requieren tu ruta marítima y un puesto en su muelle. Cada envío suma 1 de influencia.</p><div class="freight-list">${g.freight.map((o,i)=>`<article><span class="good" style="--good:${terrain[o.g]}">${glyph[o.g]}</span><div><b>${goods[o.g]}</b><small>${bundleText(o.cargo)} · ${o.reward??2} ¤</small>${o.destination!==undefined?`<small>${g.map.tiles[o.destination].island}</small>`:''}</div>${o.owner===null?`<button data-act="ship" data-at="${i}" ${g.shipments[i]?'':'disabled'}>Embarcar</button>`:`<span class="delivered">Enviado por ${esc(g.players[o.owner].name)}</span>`}</article>`).join('')}</div></section>`:''}
+
   ${outgoing.length?`<section class="panel offers"><h2>Ofertas enviadas</h2>${outgoing.map(o=>`<div>Para <b>${esc(g.players[o.to].name)}</b> · ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="cancel" data-offer="${o.id}">Retirar</button></div>`).join('')}</section>`:''}
   <section class="below"><div><h2>Distinciones</h2><p>Red comercial · ${p.network} de ${Math.max(5,...g.players.map(o=>o.network))} tramos <b>${g.awards.network===null?'Sin titular':esc(g.players[g.awards.network].name)}</b></p><p>${g.bank?'Auditorías · '+g.audits[me]+' jugadas':'Dominio del mercado · '+p.volume+' de '+Math.max(15,...g.players.map(o=>o.volume))+' unidades'} <b>${g.awards.market===null?'Sin titular':esc(g.players[g.awards.market].name)}</b></p></div><div><h2>Registro de mesa</h2>${g.log.slice(-4).reverse().map(n=>'<p>'+esc(n)+'</p>').join('')}</div></section>
-  </div>`;
+  ${inventory}</div>`;
 }
 function clock(){
   const el=$('#clock');
   if(el)el.textContent=localMode?'':room.game.phase==='finished'?'':Math.max(0,Math.ceil((room.deadline-Date.now())/1000))+' s';
 }
-function render(){
+function render(change){
   $('#share').hidden=!room||localMode;$('#leave').hidden=!session;
+  $('#leave').textContent=localMode?'Guardar y salir':'Salir';
+  showConnection(connectionLost);
   const focused=document.activeElement;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
-  if(selector)app.querySelector(selector)?.focus();
+  drawIsland(change);
+  if(selector)activeMapTarget(selector)?.focus();
   clock();
 }
 const inputBundle=(prefix,values=[])=>[...goods,...(room?.game?.bank?[]:['Monedas'])].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
 const selectGoods=(name)=>`<select name="${name}">${goods.map((g,i)=>`<option value="${i}">${g}</option>`).join('')}</select>`;
 const getBundle=(data,prefix)=>glyph.map((_,i)=>Number(data.get(prefix+i)));
-function openOffer(original){
+function openOffer(original,wanted){
   const g=room.game;
   const targets=g.players.flatMap((p,i)=>i!==room.me&&(g.active===room.me||i===g.active)?[`<option value="${i}" ${original?.from===i?'selected':''}>${esc(p.name)}</option>`]:[]);
-  modal('Negociar',`<form id="offer-form">${original?'<input type="hidden" name="counter" value="'+original.id+'">':''}<label>Enviar a<select name="target">${targets.join('')}</select></label><div class="trade-fields"><fieldset><legend>Ofreces</legend>${inputBundle('give',original?.get)}</fieldset><fieldset><legend>Pides</legend>${inputBundle('get',original?.give)}</fieldset></div><button class="primary">Enviar oferta</button></form>`);
+  modal('Negociar',`<form id="offer-form">${original?'<input type="hidden" name="counter" value="'+original.id+'">':''}<label>Enviar a<select name="target">${targets.join('')}</select></label><div class="trade-fields"><fieldset><legend>Ofreces</legend>${inputBundle('give',original?.get)}</fieldset><fieldset><legend>Pides</legend>${inputBundle('get',original?.give??wanted)}</fieldset></div><button class="primary">Enviar oferta</button></form>`);
 }
 async function share(){
   const url=new URL(base);url.searchParams.set('sala',room.code);
@@ -280,6 +606,11 @@ async function share(){
   catch{modal('Invitar a la mesa',`<label>Enlace de invitación<input readonly value="${esc(url.href)}" onclick="this.select()"></label>`);}
 }
 document.addEventListener('input',event=>{
+  if(event.target.name==='specialty'){
+    const choice=specializations[event.target.value];
+    $('#specialty-benefit').textContent=choice?.benefit??'La especialización se mantiene toda la partida.';
+    $('[data-local=placement-confirm]').disabled=!choice;
+  }
   const form=event.target.closest('form');
   if(form?.id==='discard-form'){
     const inputs=[...form.querySelectorAll('input')];
@@ -292,38 +623,142 @@ document.addEventListener('input',event=>{
     form.querySelectorAll('.rules-options input').forEach(input=>{input.disabled=event.target.checked;});
   }
 });
+let replacement;
+async function startMatch(mode,body){
+  if(pending)return;
+  const previous=mode==='join'&&savedSeat(body.code.toUpperCase());
+  if(previous)return resumeRemote(previous);
+  pending=true;
+  try{
+    const data=await request(mode==='join'?'join':'create',body);
+    if(mode==='solo')setGuide(guide);
+    localStorage.setItem('mercado-profile',JSON.stringify({name:body.name,color:body.color,avatar:body.avatar}));
+    useSeat(data);
+  }catch(error){tell(error.message);}finally{pending=false;}
+}
+function useSeat(data){
+  session={code:data.room.code,token:data.token};
+  localStorage.setItem(storage,JSON.stringify(session));
+  if(!localMode){
+    localStorage.setItem(seatKey(session.code),JSON.stringify(session));
+    localStorage.setItem(recentRoomKey,session.code);
+  }
+  showConnection(false);
+  receive(data.room);
+}
+async function resumeRemote(seat){
+  if(!seat||pending)return;
+  pending=true;
+  try{
+    const next=await request('room/'+seat.code,undefined,seat);
+    useSeat({token:seat.token,room:next});
+  }catch(e){
+    if(e.status===401){
+      forgetSeat(seat);
+      render();
+    }
+    tell(e.status?e.message:'No se pudo conectar con la sala. Tu asiento se conserva.');
+  }finally{pending=false;}
+}
+function forgetSeat(seat){
+  if(localMode)return;
+  const known=savedSeat(seat.code);
+  if(known?.token===seat.token)localStorage.removeItem(seatKey(seat.code));
+  if(localStorage.getItem(recentRoomKey)===seat.code&&!savedSeat(seat.code))localStorage.removeItem(recentRoomKey);
+}
 document.addEventListener('submit',async e=>{
   e.preventDefault();
   if(pending)return;
   const f=e.target,d=new FormData(f);
   if(f.id==='entry'){
-    pending=true;
     const mode=e.submitter?.value??'solo';
-    try{
-      const data=await request(mode==='join'?'join':'create',{name:d.get('name'),code:d.get('code').trim(),solo:mode==='solo',size:Number(d.get('size')),settings:Object.fromEntries([...Object.keys(ruleLabels),'classic'].map(key=>[key,d.has(key)]))});
-      session={code:data.room.code,token:data.token};
-      localStorage.setItem(storage,JSON.stringify(session));
-      if(!localMode)localStorage.setItem('mercado-seat-'+session.code,JSON.stringify(session));
-      receive(data.room);
-    }catch(error){tell(error.message);}finally{pending=false;}
-    return;
+    const profile={name:d.get('name'),color:d.get('color'),avatar:d.get('avatar')};
+    const body={...profile,code:d.get('code').trim(),solo:mode==='solo',size:Number(d.get('size')),
+      settings:{...Object.fromEntries([...Object.keys(ruleLabels),'classic'].map(key=>[key,d.has(key)])),botLevel:d.get('botLevel'),format:d.get('format')}};
+    if(mode==='solo'&&checkpoint()){
+      replacement=body;
+      modal('Empezar otra partida','<p>La partida guardada se reemplazará al empezar una nueva.</p><button class="primary" data-local="replace-save">Empezar nueva partida</button>');
+      return;
+    }
+    return startMatch(mode,body);
   }
   let a;
   if(f.id==='offer-form')a={type:'offer',to:Number(d.get('target')),give:getBundle(d,'give'),get:getBundle(d,'get'),counter:d.get('counter')??undefined};
-  if(f.id==='barter-form')a={type:'barter',give:Number(d.get('give')),get:Number(d.get('get'))};
+  if(f.id==='barter-form'){
+    const give=Number(d.get('give')),get=Number(d.get('get'));
+    if(give===get){tell('Elige dos materiales distintos.');return;}
+    a={type:'barter',give,get};
+  }
   if(f.id==='discard-form')a={type:'discard',bundle:getBundle(d,'item')};
   if(f.id==='card-form')a=d.has('second')?{type:'play',kind:'windfall',goods:[Number(d.get('first')),Number(d.get('second'))]}:{type:'play',kind:'corner',g:Number(d.get('first'))};
   if(a&&await action(a))dialog.close();
 });
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('button,[data-place],[data-tile]');
+  void sound.unlock();
+  const el=e.target.closest('button,[data-place],[data-tile],[data-inspect]');
   if(!el||el.disabled)return;
   const d=el.dataset;
-  if(el.id==='help')return modal('Cómo jugar',`<ol class="rules"><li>Coloca dos puestos con sus rutas. El segundo puesto te da una mercancía por cada región productiva que toca.</li><li>Tira los dados. Las regiones con ese número pagan a todos los puestos vecinos. Con la moneda de compensación activada, cobras una moneda si tu tirada no produce para ti.</li><li>Compra, vende o negocia. Con la reserva clásica, intercambias materiales en lugar de usar monedas. Cada compra sube el precio de esa mercancía y cada venta lo baja. Los puertos mejoran tu cotización. En cada ronda puedes comprar o vender cada mercancía. La dirección se reinicia al cambiar de ronda.</li><li>Construye rutas, puestos y bolsas. Un puesto vale 1 de influencia y una bolsa vale 2. Las dos distinciones valen 2 cada una.</li><li>Al salir 7, quien tenga al menos ocho mercancías descarta la mitad. El Auditor bloquea la producción de una región.</li><li>Gana al llegar a 10 de influencia en tu turno.</li></ol>`);
+  if(el.id==='journal')return modal('Historial y logros',journalMarkup());
+  if(el.id==='sound')return modal('Sonido',soundMarkup());
+  if(d.local==='sound-toggle'){
+    const channel=d.channel;
+    if(channel!=='music'&&channel!=='effects')return;
+    await sound.toggle(channel);
+    if(dialog.open){
+      modal('Sonido',soundMarkup());
+      dialog.querySelector(`[data-channel="${channel}"]`)?.focus();
+    }
+    return;
+  }
+  if(d.local==='results'&&room?.game)return modal('Resumen de partida',resultMarkup(room.game));
+  if(d.local==='resume-remote')return resumeRemote(recentSeat());
+  if(d.local==='resume'){
+    const saved=checkpoint();
+    if(saved)useSeat(saved);
+    return;
+  }
+  if(d.local==='replace-save'&&replacement){
+    const body=replacement;
+    replacement=undefined;
+    dialog.close();
+    return startMatch('solo',body);
+  }
+  if(el.id==='help'){
+    return modal('Cómo jugar',rulesGuide(room?.game)+
+      (room?.game?'<button data-local="guide-toggle">'+(guide?'Ocultar guía':'Activar guía durante la partida')+'</button>':''));
+  }
+  if(d.local==='guide-toggle'){
+    const opened=dialog.open;
+    if(opened)dialog.close();
+    setGuide(!guide);
+    render();
+    (guide&&!opened?app.querySelector('[data-local=guide-focus]'):$('#help'))?.focus();
+    return;
+  }
+  if(d.local==='guide-focus'){
+    const target=activeMapTarget(d.target)??app.querySelector(d.target);
+    (target??app.querySelector('[data-act=end]'))?.focus();
+    return;
+  }
   if(el.id==='share'||d.local==='invite')return share();
   if(el.id==='leave'||d.local==='new-game'){
-    localStorage.removeItem(storage);if(!localMode)localStorage.removeItem('mercado-seat-'+session.code);
-    session=null;room=null;selected='';card='';render();return;
+    if(pending)return;
+    localStorage.removeItem(storage);
+    session=null;room=null;selected='';card='';preview=null;showConnection(false);render();return;
+  }
+  if(d.local==='map-style'){
+    wants3D=!wants3D;
+    try{localStorage.setItem('mercado-board-view',wants3D?'3d':'flat');}catch{}
+    render();
+    app.querySelector('[data-local=map-style]')?.focus();
+    return;
+  }
+  if(scene3D){
+    if(d.local==='orbit-left')return scene3D.controls.move(-45,0);
+    if(d.local==='orbit-right')return scene3D.controls.move(45,0);
+    if(d.local==='map-in')return scene3D.controls.scale(.12);
+    if(d.local==='map-out')return scene3D.controls.scale(-.12);
+    if(d.local==='map-reset')return scene3D.controls.reset();
   }
   if(d.local==='camera'){
     camera=(camera+1)%3;
@@ -341,9 +776,45 @@ document.addEventListener('click',async e=>{
     return action(a);
   }
   if(!g)return;
-  if(d.pick){selected=selected===d.pick?'':d.pick;card='';render();app.querySelector(`[data-pick="${d.pick}"]`)?.focus({preventScroll:true});return;}
-
-  if(d.place!==undefined)return action({type:d.type,at:Number(d.place)});
+  if(d.pick){
+    preview=null;
+    const hand=g.players[room.me].hand;
+    const cardReady=d.pick==='card'&&cost.card.every((n,i)=>n<=hand[i]);
+    selected=selected===d.pick&&!cardReady?'':d.pick;
+    card='';
+    render();
+    const pick=app.querySelector(`[data-pick="${d.pick}"]`);
+    pick?.focus({preventScroll:true});
+    if(!selected)return;
+    if(cardReady){
+      return modal('Comprar carta',`<p>Pagas ${bundleText(cost.card)} por una carta de influencia.</p><button class="primary" data-local="confirm-card">Confirmar compra</button>`);
+    }
+    activeMapTarget('[data-place]')?.focus();
+    return;
+  }
+  if(d.place!==undefined){
+    preview={type:d.type,at:Number(d.place)};
+    render();
+    ($('[name=specialty]')??$('[data-local="placement-confirm"]'))?.focus();
+    return;
+  }
+  if(d.local==='placement-cancel'){
+    const {at,type}=preview;
+    preview=null;
+    render();
+    activeMapTarget(`[data-place="${at}"][data-type="${type}"]`)?.focus();
+    return;
+  }
+  if(d.local==='placement-confirm'){
+    const specialty=$('[name=specialty]')?.value;
+    if(preview&&await action({...preview,...(specialty?{specialty}:{})})){
+      preview=null;
+      render();
+      (activeMapTarget('[data-place]')??app.querySelector('[data-act=roll]')??app.querySelector('[data-act=end]'))?.focus();
+    }
+    return;
+  }
+  if(d.inspect!==undefined){describeMap(el);return;}
   if(d.tile!==undefined){
     const t=Number(d.tile),target=g.targets[t];
     const choose=async victim=>{
@@ -355,18 +826,33 @@ document.addEventListener('click',async e=>{
     modal('¿A quién auditar?',target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' '));
     dialog.querySelectorAll('[data-victim]').forEach(b=>b.onclick=()=>choose(Number(b.dataset.victim)));
   }
-  if(d.local==='buy-card'){
-    return modal('Comprar carta',`<p>El coste es ${bundleText(cost.card)}. La carta se guarda en tu mano.</p><button class="primary" data-local="confirm-card">Pagar y comprar</button>`);
-  }
   if(d.local==='confirm-card'){if(await action({type:'card'}))dialog.close();return;}
+  if(d.local==='recipe-buy'){
+    const plan=recipeQuote(g,room.me,selected);
+    if(plan&&!plan.blocked.length&&plan.missing.some(Boolean)){
+      modal('Comprar materiales',`<p>Recibes ${bundleText(plan.missing)} por ${plan.total} ¤.</p><button class="primary" data-local="confirm-recipe-buy" data-recipe="${selected}" data-total="${plan.total}">Confirmar compra</button>`);
+    }
+    return;
+  }
+  if(d.local==='confirm-recipe-buy'){
+    if(await action({type:'buy-recipe',kind:d.recipe,total:Number(d.total)}))dialog.close();
+    return;
+  }
   if(d.local==='barter'){
-    const mine=g.players[room.me].hand;
-    const options=goods.map((name,i)=>`<option value="${i}" ${mine[i]<g.rates[i]?'disabled':''}>${g.rates[i]} ${name} · tienes ${mine[i]}</option>`).join('');
-    if(!g.rates.some((rate,i)=>mine[i]>=rate))return modal('Intercambiar con la reserva','<p>Todavía no tienes suficientes unidades iguales. Los puertos reducen la cantidad que necesitas.</p>');
-    const stock=goods.map((name,i)=>`<option value="${i}" ${!g.bank[i]?'disabled':''}>${name} · quedan ${g.bank[i]}</option>`).join('');
+    const hand=g.players[room.me].hand;
+    const recipe=cost[d.recipe];
+    const needed=recipe?.map((n,i)=>Math.max(0,n-hand[i]));
+    const receive=needed?.findIndex((n,i)=>n&&g.bank[i]>0)??-1;
+    const options=goods.map((name,i)=>`<option value="${i}" ${hand[i]<g.rates[i]?'disabled':''}>${g.rates[i]} ${name} · tienes ${hand[i]}${recipe&&hand[i]-g.rates[i]<recipe[i]?' · faltará para la construcción':''}</option>`).join('');
+    if(!g.rates.some((rate,i)=>hand[i]>=rate))return modal('Intercambiar con la reserva','<p>Todavía no tienes suficientes unidades iguales. Los puertos reducen la cantidad que necesitas.</p>');
+    const stock=goods.map((name,i)=>`<option value="${i}" ${!g.bank[i]?'disabled':''} ${receive===i?'selected':''}>${name} · quedan ${g.bank[i]}</option>`).join('');
     return modal('Intercambiar con la reserva',`<form id="barter-form"><label>Entregas<select name="give" required><option value="">Elige un material</option>${options}</select></label><label>Recibes 1<select name="get" required><option value="">Elige un material distinto</option>${stock}</select></label><button class="primary">Confirmar intercambio</button></form>`);
   }
-  if(d.local==='offer'||d.local==='counter')return openOffer(g.offers.find(o=>o.id===d.offer));
+  if(d.local==='offer'||d.local==='counter'){
+    const recipe=cost[d.recipe];
+    const hand=g.players[room.me].hand;
+    return openOffer(g.offers.find(o=>o.id===d.offer),recipe?.map((n,i)=>Math.max(0,n-hand[i])));
+  }
   if(d.local==='discard'){
     const hand=g.players[room.me].hand;
     const needed=g.discard[room.me];
@@ -379,23 +865,33 @@ document.addEventListener('click',async e=>{
   }
   if(d.card){
     if(d.card==='roads'){if(await action({type:'play',kind:d.card}))dialog.close();return;}
-    if(d.card==='audit'){dialog.close();selected='';card='audit';return render();}
+    if(d.card==='audit'){dialog.close();selected='';preview=null;card='audit';return render();}
     return modal(kinds[d.card],`<form id="card-form"><label>Mercancía ${selectGoods('first')}</label>${d.card==='windfall'?`<label>Segunda mercancía ${selectGoods('second')}</label>`:''}<button class="primary">Jugar carta</button></form>`);
   }
 });
 document.addEventListener('keydown',e=>{
-  if(['Enter',' '].includes(e.key)&&e.target.matches('[data-place],[data-tile]')){
+  void sound.unlock();
+  if(e.key==='Escape'&&preview&&!dialog.open){
+    app.querySelector('[data-local=placement-cancel]')?.click();
+    return;
+  }
+  if(['Enter',' '].includes(e.key)&&e.target.matches('[data-place],[data-tile],[data-inspect]')&&!e.target.matches('button')){
     e.preventDefault();
     e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
 });
+function siteProduction(g,id){
+  const tiles=g.map.vertices[id].tiles.map(t=>({tile:g.map.tiles[t],blocked:t===g.auditor}));
+  const productive=tiles.filter(({tile})=>tile.n);
+  return productive.map(({tile,blocked})=>`${goods[tile.g]} con ${tile.n}${blocked?' (bloqueado)':''}`).join(' · ');
+}
 function describeMap(target){
   const tip=$('#map-tip'),g=room?.game;
   if(!tip||!g)return;
   const node=target?.closest?.('[data-crossing],[data-region],[data-port]');
   if(!node){tip.hidden=true;return;}
   const {region,crossing,port}=node.dataset;
-  const tileName=t=>t.n?`${goods[t.g]} · ${t.n} · ${6-Math.abs(t.n-7)} puntos de probabilidad`:'Tierras yermas';
+  const tileName=t=>t.g===-2?t.island+' · sin explorar':t.n?`${goods[t.g]} · ${t.n} · ${6-Math.abs(t.n-7)} puntos de probabilidad`:'Tierras yermas';
   if(crossing!==undefined){
     const v=g.map.vertices[Number(crossing)];
     const tiles=v.tiles.map(i=>tileName(g.map.tiles[i]));
@@ -405,7 +901,10 @@ function describeMap(target){
     tip.textContent=tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'');
   }else {
     const entry=g.map.ports.find(o=>o.e===Number(port));
-    tip.textContent=entry.g<0?'Puerto general · mejora 1 ¤ en cada mercancía':`Puerto de ${goods[entry.g]} · mejora 2 ¤ en esa mercancía`;
+    const name=entry.g<0?'Puerto general':`Puerto de ${goods[entry.g]}`;
+    const benefit=g.bank?(entry.g<0?'3:1 para cualquier material':'2:1 al entregar '+goods[entry.g])
+      :(entry.g<0?'Mejora la cotización de todos los materiales en 1 ¤':'Mejora la cotización de '+goods[entry.g]+' en 2 ¤');
+    tip.textContent=`${name} · ${benefit}`;
   }
   tip.hidden=false;
 }
@@ -415,16 +914,25 @@ app.addEventListener('focusin',e=>describeMap(e.target));
 app.addEventListener('focusout',e=>describeMap(e.relatedTarget));
 async function poll(){
   const current=session;
-  if(!current||pending)return;
+  if(!current||pending||polling)return;
+  polling=true;
   try{
-    const next=await request('room/'+current.code);
-    if(session===current)receive(next);
-  }catch(e){
-    if(e.status===401&&session===current){
-      localStorage.removeItem(storage);session=null;room=null;render();tell(e.message);
+    const next=await request('room/'+current.code,undefined,current);
+    if(session===current){
+      showConnection(false);
+      receive(next);
     }
-  }
+  }catch(e){
+    if(session!==current)return;
+    if(e.status===401){
+      forgetSeat(current);
+      localStorage.removeItem(storage);session=null;room=null;showConnection(false);render();tell(e.message);
+    }else if(!localMode)showConnection(true);
+  }finally{polling=false;}
 }
+window.addEventListener('offline',()=>{if(!localMode&&session)showConnection(true);});
+window.addEventListener('online',()=>{void poll();});
+document.addEventListener('visibilitychange',sound.mix);
 let installPrompt;
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault();

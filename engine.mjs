@@ -1,5 +1,12 @@
 export const goods = ['Madera','Grano','Fibra','Arcilla','Metal'];
-export const cost = {route:[1,0,0,1,0],post:[1,1,1,1,0],exchange:[0,2,0,0,3],card:[0,1,1,0,1]};
+export const cost = {route:[1,0,0,1,0],post:[1,1,1,1,0],exchange:[0,2,0,0,3],card:[0,1,1,0,1],fleet:[2,0,1,0,0]};
+export const specializations={
+  agriculture:{name:'Agrícola',benefit:'+1 al producir grano o fibra con esta bolsa.'},
+  industry:{name:'Industrial',benefit:'+1 al producir metal o arcilla con esta bolsa.'},
+  trade:{name:'Comercial',benefit:'Mejora todos tus precios de compra y venta en 1 ¤. El efecto no se acumula.'},
+  harbor:{name:'Portuaria',benefit:'+1 ¤ por embarque si esta bolsa tiene puerto. El efecto no se acumula.'},
+  finance:{name:'Financiera',benefit:'+1 ¤ por ronda. El efecto no se acumula.'}
+};
 export const empty = () => [0,0,0,0,0,0];
 export const objectives = [
   ['Red portuaria','Controla dos puertos.'],
@@ -9,6 +16,37 @@ export const objectives = [
   ['Nueva frontera','Mantén cuatro edificios en el mapa.']
 ];
 export const names = ['Coral','Jade','Ámbar','Índigo'];
+export const botProfiles={
+  merchant:{name:'Valentina',label:'Comerciante',priority:['exchange','post','route','card'],port:5,trade:1},
+  builder:{name:'Mateo',label:'Expansionista',priority:['post','route','exchange','card'],port:1,trade:3},
+  planner:{name:'Isabella',label:'Estratega',priority:['exchange','card','post','route'],port:2,trade:3},
+  navigator:{name:'Santiago',label:'Navegante',priority:['post','exchange','route','card'],port:9,trade:2},
+  adaptive:{name:'Catalina',label:'Oportunista',priority:['exchange','post','route','card'],port:3,trade:2}
+};
+export const botLevels={easy:'Tranquila',normal:'Normal',hard:'Experta'};
+export const normalizeBotLevel=level=>Object.hasOwn(botLevels,level)?level:'normal';
+export const matchFormats={quick:{name:'Rápida',goal:7},normal:{name:'Normal',goal:10},advanced:{name:'Avanzada',goal:13}};
+export const normalizeFormat=format=>Object.hasOwn(matchFormats,format)?format:'normal';
+export const avatars={anchor:'⚓',sun:'☀',shell:'◈',star:'✦',wave:'≈',compass:'✧'};
+export const seatPalette={
+  coral:{name:'Coral',hex:'#e98568'},jade:{name:'Jade',hex:'#8eca9c'},amber:{name:'Ámbar',hex:'#f0c769'},
+  violet:{name:'Violeta',hex:'#b6a9ed'},aqua:{name:'Turquesa',hex:'#57cbd1'},pink:{name:'Rosa',hex:'#f392b8'}
+};
+export const seasons={
+  harvest:{name:'Gran cosecha',effect:'Cada edificio recibe 1 grano extra al producir grano.'},
+  festival:{name:'Festival mercantil',effect:'Cada embarque paga 1 moneda adicional.'},
+  rain:{name:'Temporada de lluvias',effect:'Cada edificio recibe 1 madera extra al producir madera.'},
+  fair:{name:'Feria internacional',effect:'Las compras de materiales cuestan 1 moneda menos por unidad, con un mínimo de 1.'},
+  winds:{name:'Vientos favorables',effect:'Construir una nave devuelve 1 moneda al abrir su ruta.'}
+};
+export function seasonAt(s,round=s.round){
+  if(s.eventOffset===undefined||round<3||round%3!==0)return null;
+  const ids=Object.keys(seasons);
+  return ids[(s.eventOffset+round/3-1)%ids.length];
+}
+export function playerColor(player,seat){
+  return seatPalette[player?.color]?.hex??Object.values(seatPalette)[seat].hex;
+}
 const clamp = (n, low, high) => Math.max(low,Math.min(high,n));
 const check = (valid,message) => { if (!valid) throw Error(message); };
 const shuffle = (items,rng) => {
@@ -113,32 +151,109 @@ export function board(rng) {
   });
   return {tiles,vertices,edges,ports};
 }
+const islandNames=['Isla de la Aguja','Isla de las Salinas'];
+function addIslands(map,rng){
+  const {tiles,vertices,edges,ports}=map;
+  const mainland=tiles.slice();
+  const basins=ports.map(port=>{
+    const {a,b,tiles:adjacent}=edges[port.e];
+    const x=(vertices[a].x+vertices[b].x)/2,y=(vertices[a].y+vertices[b].y)/2;
+    const tile=tiles[adjacent[0]];
+    const length=Math.hypot(x-tile.x,y-tile.y);
+    return {port,x,y,nx:(x-tile.x)/length,ny:(y-tile.y)/length};
+  });
+  const lanes=[];
+  for(const [i,direction] of [-1,1].entries()){
+    // Face outward on opposite coasts and leave sea space for the entire crossing.
+    const sites=basins.map(origin=>({...origin,ix:origin.x+origin.nx*182,iy:origin.y+origin.ny*182}));
+    const valid=sites.filter(({x,y,nx,ny,ix,iy,port})=>!lanes.some(l=>l.port===port.e)
+      &&mainland.every(tile=>{
+        const distance=clamp((tile.x-x)*nx+(tile.y-y)*ny,20,182);
+        return Math.hypot(tile.x-x-nx*distance,tile.y-y-ny*distance)>57;
+      })&&lanes.every(l=>Math.hypot(tiles[l.tile].x-ix,tiles[l.tile].y-iy)>150));
+    const origin=valid.sort((a,b)=>direction*(b.ix-a.ix))[0];
+    if(!origin)continue;
+    const {x,y,ix,iy,port}=origin;
+    const tile=tiles.length,g=i===0?Math.floor(rng()*5):((tiles[lanes[0]?.tile]?.g??0)+1+Math.floor(rng()*4))%5;
+    const vs=Array.from({length:6},(_,j)=>{
+      const angle=(60*j-30)*Math.PI/180;
+      const id=vertices.length;
+      vertices.push({x:ix+39*Math.cos(angle),y:iy+39*Math.sin(angle),tiles:[tile],edges:[]});
+      return id;
+    });
+    const es=vs.map((a,j)=>{
+      const b=vs[(j+1)%6],e=edges.length;
+      edges.push({a,b,tiles:[tile]});
+      vertices[a].edges.push(e);vertices[b].edges.push(e);
+      return e;
+    });
+    const landing=vs.reduce((nearest,v)=>Math.hypot(vertices[v].x-x,vertices[v].y-y)<Math.hypot(vertices[nearest].x-x,vertices[nearest].y-y)?v:nearest,vs[0]);
+    tiles.push({x:ix,y:iy,vs,es,g,n:[4,5,9,10][Math.floor(rng()*4)],island:islandNames[i]});
+    const harbor=es[(vs.indexOf(landing)+5)%6];
+    ports.push({g,e:harbor,island:tile});
+    lanes.push({port:port.e,tile,landing});
+  }
+  map.lanes=lanes;
+}
+export const charted=(s,t)=>!s.map.tiles[t]?.island||(s.map.lanes??[]).some((lane,i)=>lane.tile===t&&s.fleets?.[i]!==undefined);
 export const defaultRules = {balanced:true,opening:true,friendly:true,pity:true,contracts:true,classic:false};
-function freight(rng){
-  return shuffle(goods.map((_,i)=>i),rng).slice(0,2).map(g=>{
+function freight(rng,map,round,fleets){
+  const products=shuffle(goods.map((_,i)=>i),rng).slice(0,2);
+  return products.map((randomGood,i)=>{
+    const destinations=(map?.lanes??[]).filter((_,id)=>fleets?.[id]!==undefined);
+    const lane=i===1&&round>=3&&destinations.length?destinations[(round-3)%destinations.length]:null;
+    const g=lane?map.tiles[lane.tile].g:randomGood;
     const secondary=(g+1+Math.floor(rng()*4))%5;
     const cargo=empty();
-    cargo[g]=3;
+    cargo[g]=lane?2:3;
     cargo[secondary]=1;
-    return {g,cargo,owner:null};
+    return {g,cargo,owner:null,...(lane?{destination:lane.tile,reward:4}:{reward:2})};
+  });
+}
+function exportPort(s,p,contract){
+  return s.map.ports.find(port=>{
+    if(!ends(s,port.e).some(v=>s.buildings[v]?.p===p))return false;
+    if(contract.destination!==undefined){
+      return port.island===contract.destination&&(s.map.lanes??[]).some((lane,i)=>lane.tile===port.island&&s.fleets?.[i]===p);
+    }
+    return port.g===-1||port.g===contract.g;
   });
 }
 export function canShip(s,p,id){
   const contract=s.freight[id];
   return s.rules.contracts&&s.phase==='build'&&s.active===p&&contract?.owner===null
-    &&s.players[p].deliveries<2&&portBonus(s,p,contract.g)>0&&canPay(s.players[p].hand,contract.cargo);
+    &&s.players[p].deliveries<2&&!!exportPort(s,p,contract)&&canPay(s.players[p].hand,contract.cargo);
 }
+const hasSpecialty=(s,p,kind)=>owned(s,p).some(([,b])=>b.specialty===kind);
 export function create(players,rng,settings={}) {
   const rules=Object.fromEntries(Object.entries(defaultRules).map(([key,value])=>[
     key,typeof settings?.[key]==='boolean'?settings[key]:value
   ]));
   if(rules.classic)Object.assign(rules,{balanced:false,opening:false,friendly:false,pity:false,contracts:false});
   const map=board(rng);
+  if(!rules.classic)addIslands(map,rng);
   const rolls=players.map((_,i)=>({i,n:2+Math.floor(rng()*6)+Math.floor(rng()*6),tie:rng()}));
   rolls.sort((a,b)=>b.n-a.n||b.tie-a.tie);
   const order=players.map((_,i)=>(i+rolls[0].i)%players.length);
-  return {map,rules,bank:rules.classic?[19,19,19,19,19]:null,freight:rules.contracts?freight(rng):[],players:players.map(p=>({...p,hand:[0,0,0,0,0,rules.classic?0:2],cards:[],volume:0,deliveries:0,flow:Array(5).fill(0)})),
-    buildings:{},routes:{},prices:[2,2,2,2,2],history:[[2],[2],[2],[2],[2]],
+  const botLevel=normalizeBotLevel(settings?.botLevel);
+  const roles=Object.keys(botProfiles);
+  let nextRole=order[0]+map.tiles.findIndex(tile=>tile.g<0);
+  const usedColors=new Set();
+  players=players.map((player,i)=>{
+    const color=Object.hasOwn(seatPalette,player.color)&&!usedColors.has(player.color)
+      ?player.color:Object.keys(seatPalette).find(key=>!usedColors.has(key));
+    usedColors.add(color);
+    const avatar=Object.hasOwn(avatars,player.avatar)?player.avatar:Object.keys(avatars)[i%Object.keys(avatars).length];
+    const appearance={color,avatar};
+    if(!player.bot)return {...player,...appearance};
+    const role=roles[nextRole++%roles.length];
+    return {...player,...appearance,name:botProfiles[role].name,role};
+  });
+  const format=normalizeFormat(settings?.format);
+  const eventOffset=!rules.classic?(format==='quick'?0:map.tiles.findIndex(tile=>tile.g<0)%Object.keys(seasons).length):undefined;
+  return {id:globalThis.crypto?.randomUUID?.()??String(Date.now())+'-'+Math.random(),
+    format,goal:matchFormats[format].goal,eventOffset,map,rules,botLevel,bank:rules.classic?[19,19,19,19,19]:null,freight:rules.contracts?freight(rng,map,1):[],players:players.map(p=>({...p,hand:[0,0,0,0,0,rules.classic?0:2],cards:[],stats:{produced:0,turns:0},volume:0,deliveries:0,flow:Array(5).fill(0)})),
+    buildings:{},routes:{},...(!rules.classic?{fleets:{},harvest:[0,0,0,0,0],marketNews:[]}:{}),prices:[2,2,2,2,2],history:[[2],[2],[2],[2],[2]],
     auditor:map.tiles.findIndex(t=>t.g<0),order,draft:[...order,...order.slice().reverse()],step:0,
     active:order[0],phase:'setupPost',round:1,turn:0,awards:{network:null,market:null},audits:players.map(()=>0),
     deck:shuffle([...Array(14).fill('audit'),...Array(2).fill('roads'),...Array(2).fill('windfall'),...Array(2).fill('corner'),...objectives.map((_,i)=>'objective'+i)],rng),
@@ -169,8 +284,13 @@ function awards(s){
 export function legal(s,p,type){
   if(p!==s.active||s.winner!==null)return [];
   const pieces=owned(s,p);
+  if(type==='fleet'&&s.phase==='build'){
+    return (s.map.lanes??[]).flatMap((lane,i)=>s.fleets?.[i]===undefined&&ends(s,lane.port).some(v=>s.buildings[v]?.p===p)?[i]:[]);
+  }
   if(type==='post'&&['setupPost','build'].includes(s.phase)&&pieces.filter(([,b])=>b.level===1).length<5){
-    return s.map.vertices.flatMap((v,i)=>spot(s,i)&&(s.phase==='setupPost'||v.edges.some(e=>s.routes[e]===p))?[i]:[]);
+    return s.map.vertices.flatMap((v,i)=>spot(s,i)&&(s.phase==='setupPost'
+      ?v.tiles.some(t=>!s.map.tiles[t].island)
+      :v.edges.some(e=>s.routes[e]===p)||(s.map.lanes??[]).some((lane,j)=>lane.landing===i&&s.fleets?.[j]===p))?[i]:[]);
   }
   if(type==='route'&&['setupRoute','build'].includes(s.phase)&&Object.values(s.routes).filter(x=>x===p).length<15){
     return s.map.edges.flatMap((_,e)=>s.routes[e]===undefined&&ends(s,e).some(v=>s.phase==='setupRoute'?v===s.anchor:
@@ -186,7 +306,21 @@ export function portBonus(s,p,g){
   return Math.max(0,...s.map.ports.filter(port=>port.g===-1||port.g===g).flatMap(port=>ends(s,port.e)
     .map(v=>s.buildings[v]?.p===p?(port.g===-1?1:2)+s.buildings[v].level-1:0)));
 }
-export const quote=(s,p,g,buy)=>clamp(s.prices[g]+(buy?-1:1)*portBonus(s,p,g),1,6);
+const quoteBonus=(s,p,g,buy)=>portBonus(s,p,g)+Number(hasSpecialty(s,p,'trade'))+Number(buy&&seasonAt(s)==='fair');
+export const quote=(s,p,g,buy)=>clamp(s.prices[g]+(buy?-1:1)*quoteBonus(s,p,g,buy),1,6);
+export function recipeQuote(s,p,kind){
+  const recipe=Object.hasOwn(cost,kind)?cost[kind]:null;
+  if(!recipe||s.bank)return null;
+  const {hand,flow}=s.players[p];
+  const missing=recipe.map((n,i)=>kind==='route'&&s.free?0:Math.max(0,n-hand[i]));
+  const blocked=missing.flatMap((n,i)=>n&&flow[i]===-1?[i]:[]);
+  const total=missing.reduce((sum,n,i)=>{
+    const bonus=quoteBonus(s,p,i,true);
+    for(let unit=0;unit<n;unit++)sum+=clamp(Math.min(6,s.prices[i]+unit)-bonus,1,6);
+    return sum;
+  },0);
+  return {missing,blocked,total};
+}
 export function bankRate(s,p,g){
   const owned=s.map.ports.filter(port=>ends(s,port.e).some(v=>s.buildings[v]?.p===p));
   return owned.some(port=>port.g===g)?2:owned.some(port=>port.g===-1)?3:4;
@@ -246,12 +380,17 @@ function roll(s,p,rng){
   let paid=0;
   const demand=s.players.map(()=>[0,0,0,0,0]);
   const producing=[];
+  const season=seasonAt(s);
   for(const [id,t] of s.map.tiles.entries()){
     if(t.n!==n||id===s.auditor)continue;
     producing.push(id);
     for(const v of t.vs){
       const b=s.buildings[v];
-      if(b)demand[b.p][t.g]+=b.level;
+      if(b){
+        const bonus=b.specialty==='agriculture'&&[1,2].includes(t.g)||b.specialty==='industry'&&[3,4].includes(t.g);
+        const yieldBonus=season==='harvest'&&t.g===1||season==='rain'&&t.g===0;
+        demand[b.p][t.g]+=b.level+Number(bonus)+Number(yieldBonus);
+      }
     }
   }
   const cleared=goods.map((_,g)=>{
@@ -260,6 +399,9 @@ function roll(s,p,rng){
     if(s.bank&&total>s.bank[g]&&amounts.filter(Boolean).length>1)return false;
     amounts.forEach((n,i)=>{
       const amount=stockTake(s,s.players[i].hand,g,n);
+      if(s.harvest)s.harvest[g]+=amount;
+      const stats=s.players[i].stats;
+      if(stats)stats.produced+=amount;
       if(i===p)paid+=amount;
     });
     return total>0;
@@ -274,7 +416,7 @@ export function victims(s,p,t){
     .filter(i=>i!==undefined&&i!==p&&(!s.rules.friendly||points(s,i)>2)&&s.players[i].hand.slice(0,5).some(Boolean));
 }
 function audit(s,p,a,rng){
-  check(Number.isInteger(a.t)&&s.map.tiles[a.t]&&a.t!==s.auditor,'Elige otra región.');
+  check(Number.isInteger(a.t)&&s.map.tiles[a.t]&&charted(s,a.t)&&a.t!==s.auditor,'Elige otra región.');
   const eligible=victims(s,p,a.t);
   check(!eligible.length||eligible.includes(a.victim),'Elige a quién auditar.');
   s.auditor=a.t;
@@ -314,6 +456,7 @@ export function apply(previous,p,a,rng){
       check(canPay(from.hand,offer.give)&&canPay(hand,offer.get),'Cambió el saldo de una de las partes.');
       transfer(from.hand,hand,offer.give);
       transfer(hand,from.hand,offer.get);
+      s.lastTrade={sequence:(s.lastTrade?.sequence??0)+1,kind:'offer',p,from:offer.from};
       note(s,`${from.name} y ${player.name} cerraron un trato.`);
     }
     s.offers=s.offers.filter(o=>o!==offer);
@@ -324,10 +467,18 @@ export function apply(previous,p,a,rng){
       check(s.offers.some(o=>o.id===a.counter&&o.to===p&&o.from===a.to&&o.until>Date.now()),'La oferta original ya no está disponible.');
     }
     s.offers=s.offers.filter(o=>o.until>Date.now()&&o.id!==a.counter&&!(o.from===p&&o.to===a.to));
-    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:Date.now()+45000});
+    if(player.bot)player.lastOfferRound=s.round;
+    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:Date.now()+(player.bot?15000:45000)});
   } else {
     check(p===s.active,'Es el turno de otra colonia.');
-    if(['post','route','exchange'].includes(a.type)){
+    if(a.type==='fleet'){
+      check(Number.isInteger(a.at)&&legal(s,p,'fleet').includes(a.at),'Necesitas controlar el puerto de salida y una ruta marítima sin dueño.');
+      check(canPay(hand,cost.fleet),'No tienes los materiales para la nave.');
+      transfer(hand,null,cost.fleet);
+      s.fleets[a.at]=p;
+      if(seasonAt(s)==='winds')hand[5]++;
+      note(s,`${player.name} abrió una ruta a ${s.map.tiles[s.map.lanes[a.at].tile].island}.`);
+    } else if(['post','route','exchange'].includes(a.type)){
       check(Number.isInteger(a.at)&&legal(s,p,a.type).includes(a.at),'Esa ubicación no está disponible.');
       if(s.phase==='build'){
         if(a.type==='route'&&s.free)s.free--;
@@ -349,7 +500,9 @@ export function apply(previous,p,a,rng){
           s.phase=s.step===s.draft.length?'roll':'setupPost';
         }
       } else {
-        s.buildings[a.at]={p,level:a.type==='post'?1:2};
+        const specialty=a.type==='exchange'&&s.harvest?a.specialty:undefined;
+        check(a.type!=='exchange'||!s.harvest||Object.hasOwn(specializations,specialty),'Elige una especialización para la bolsa.');
+        s.buildings[a.at]={p,level:a.type==='post'?1:2,...(specialty?{specialty}:{})};
         if(s.phase==='setupPost'){s.anchor=a.at;s.phase='setupRoute';}
       }
       note(s,`${player.name} construyó ${{post:'un puesto',route:'una ruta',exchange:'una bolsa'}[a.type]}.`);
@@ -362,6 +515,15 @@ export function apply(previous,p,a,rng){
       if(a.type==='buy'||a.type==='sell'){
         check(!s.bank,'En esta mesa se intercambian materiales con la reserva.');
         market(s,p,a.g,a.type==='buy');
+      } else if(a.type==='buy-recipe'){
+        const plan=recipeQuote(s,p,a.kind);
+        check(plan?.missing.some(Boolean),'No hay materiales pendientes de compra.');
+        check(!plan.blocked.length,'Ya vendiste uno de esos materiales en esta ronda.');
+        check(plan.total===a.total,'Cambió la cotización. Revisa el coste actualizado.');
+        check(hand[5]>=plan.total,'Te faltan monedas.');
+        plan.missing.forEach((n,g)=>{
+          for(let unit=0;unit<n;unit++)market(s,p,g,true);
+        });
       } else if(a.type==='barter'){
         check(s.bank&&[a.give,a.get].every(g=>Number.isInteger(g)&&g>=0&&g<5)&&a.give!==a.get,'Selecciona dos materiales distintos.');
         const rate=bankRate(s,p,a.give);
@@ -370,6 +532,7 @@ export function apply(previous,p,a,rng){
         s.bank[a.give]+=rate;
         stockTake(s,hand,a.get,1);
         player.volume++;
+        s.lastTrade={sequence:(s.lastTrade?.sequence??0)+1,kind:'barter',p};
         note(s,`${player.name} cambió ${rate} de ${goods[a.give].toLowerCase()} por 1 de ${goods[a.get].toLowerCase()}.`);
       }
       else if(a.type==='ship'){
@@ -378,7 +541,10 @@ export function apply(previous,p,a,rng){
         transfer(hand,null,contract.cargo);
         contract.owner=p;
         player.deliveries++;
-        hand[5]+=2;
+        const port=exportPort(s,p,contract);
+        const specialized=s.map.ports.some(o=>ends(s,o.e).some(v=>s.buildings[v]?.p===p&&s.buildings[v].specialty==='harbor'));
+        hand[5]+=(contract.reward??2)+Number(specialized)+Number(seasonAt(s)==='festival');
+        s.lastTrade={sequence:(s.lastTrade?.sequence??0)+1,kind:'shipment',port:port?.e,p};
         note(s,`${player.name} embarcó ${goods[contract.g].toLowerCase()} y ganó 1 de influencia.`);
       } else if(a.type==='card'){
         check(s.deck.length&&canPay(hand,cost.card),'No puedes comprar una carta.');
@@ -405,17 +571,38 @@ export function apply(previous,p,a,rng){
         player.cards.splice(index,1);
         note(s,`${player.name} jugó una carta de influencia.`);
       } else if(a.type==='end'){
+        if(player.stats)player.stats.turns++;
         s.turn++;
         s.offers=[];s.used=false;s.free=0;s.lastDice=[];
         s.active=s.order[s.turn%s.players.length];s.phase='roll';
         if(s.turn%s.players.length===0){
           s.round++;
-          if(s.rules.contracts)s.freight=freight(rng);
-          s.players.forEach(p=>p.flow.fill(0));
-          s.prices=s.prices.map((v,i)=>{
-            const n=v+Math.sign(2-v);
-            s.history[i]=[...s.history[i].slice(-17),n];return n;
+          const season=seasonAt(s);
+          if(season)note(s,'Comenzó '+seasons[season].name.toLowerCase()+'.');
+          if(s.rules.contracts)s.freight=freight(rng,s.map,s.round,s.fleets);
+          s.players.forEach((player,i)=>{
+            player.flow.fill(0);
+            if(hasSpecialty(s,i,'finance'))player.hand[5]++;
           });
+          if(s.harvest){
+            const demand=goods.map((_,i)=>s.freight.reduce((sum,o)=>sum+o.cargo[i],0));
+            s.marketNews=[];
+            s.prices=s.prices.map((price,i)=>{
+              const supply=s.harvest[i];
+              const pressure=supply>=s.players.length+2&&supply>demand[i]?-1
+                :demand[i]>=2&&supply<=1?1:Math.sign(2-price);
+              const next=clamp(price+pressure,1,6);
+              if(next!==price)s.marketNews.push({g:i,supply,demand:demand[i],delta:next-price});
+              s.history[i]=[...s.history[i].slice(-17),next];
+              return next;
+            });
+            s.harvest.fill(0);
+          } else {
+            s.prices=s.prices.map((v,i)=>{
+              const n=v+Math.sign(2-v);
+              s.history[i]=[...s.history[i].slice(-17),n];return n;
+            });
+          }
         }
       } else check(false,'Acción desconocida.');
     }
@@ -424,16 +611,55 @@ export function apply(previous,p,a,rng){
   if(s.phase==='build'){
     const i=s.active, pts=points(s,i);
     const goals=s.players[i].cards.filter(c=>c.kind.startsWith('objective')&&c.turn<s.turn&&objective(s,i,c));
-    if(pts+goals.length>=10){
-      s.winner=i;s.phase='finished';s.revealed={[i]:Math.max(0,10-pts)};
+    const goal=s.goal??10;
+    if(pts+goals.length>=goal){
+      s.winner=i;s.phase='finished';s.revealed={[i]:Math.max(0,goal-pts)};
       s.goals=goals.slice(0,s.revealed[i]).map(c=>objectives[Number(c.kind.slice('objective'.length))][0]);
       note(s,`${s.players[i].name} ganó la partida.`);
     }
   }
   return s;
 }
+export function botOfferResponse(s,isAutomated,now=Date.now()){
+  if(s.phase!=='build')return null;
+  const offer=s.offers.find(o=>isAutomated(o.to)&&o.until>now);
+  if(!offer)return null;
+  const bot=s.players[offer.to];
+  const values=goods.map((_,i)=>(s.bank?2:s.prices[i])+Math.max(0,2-bot.hand[i]));
+  values.push(1);
+  const value=bundle=>bundle.reduce((total,n,i)=>total+n*values[i],0);
+  const accept=canPay(bot.hand,offer.get)&&canPay(s.players[offer.from].hand,offer.give)
+    &&value(offer.give)>=value(offer.get);
+  return {player:offer.to,intent:{type:accept?'accept':'decline',id:offer.id}};
+}
+export function awaitingBotTrade(s,now=Date.now()){
+  return s.phase==='build'&&s.players[s.active].bot&&s.offers.some(o=>o.from===s.active&&o.until>now);
+}
+function tradeProposal(s,p,recipe,profile,now=Date.now()){
+  const bot=s.players[p];
+  if(!profile||s.round-(bot.lastOfferRound??-profile.trade)<profile.trade
+    ||s.offers.some(o=>o.from===p&&o.until>now))return null;
+  const hand=bot.hand;
+  const deficits=recipe.map((n,i)=>Math.max(0,n-hand[i]));
+  if(deficits.reduce((sum,n)=>sum+n,0)!==1)return null;
+  const wanted=deficits.indexOf(1);
+  const surplus=goods.flatMap((_,i)=>i!==wanted&&hand[i]>=recipe[i]+2?[i]:[]);
+  if(!surplus.length)return null;
+  // Target players using public buildings and hand size. Never use their exact hand to choose terms.
+  const partner=s.players.findIndex((other,i)=>i!==p&&!other.bot&&other.hand.slice(0,5).some(Boolean)
+    &&owned(s,i).some(([v])=>s.map.vertices[v].tiles.some(t=>s.map.tiles[t].g===wanted)));
+  if(partner<0)return null;
+  const give=empty(),get=empty();
+  give[surplus.sort((a,b)=>hand[b]-recipe[b]-hand[a]+recipe[a])[0]]=1;
+  get[wanted]=1;
+  return {type:'offer',id:`bot-${p}-${s.turn}`,to:partner,give,get};
+}
 export function automatic(s,p,decision=0){
-  const hand=s.players[p].hand;
+  const player=s.players[p];
+  const {hand}=player;
+  const profile=botProfiles[player.role];
+  const level=s.botLevel??'normal';
+  const hard=profile&&level==='hard';
   if(s.phase==='discard'){
     const bundle=empty();
     for(let n=s.discard[p];n>0;n--){
@@ -441,25 +667,55 @@ export function automatic(s,p,decision=0){
     }
     return {type:'discard',bundle};
   }
-  const site=v=>s.map.vertices[v].tiles.reduce((n,t)=>n+(s.map.tiles[t].n?6-Math.abs(7-s.map.tiles[t].n):0),0)+s.map.ports.some(port=>ends(s,port.e).includes(v))*3;
-  const best=(ids,rank)=>ids.sort((a,b)=>rank(b)-rank(a))[0];
-  const auditChoice=()=>{
-    const t=best(s.map.tiles.flatMap((_,i)=>i===s.auditor?[]:[i]),i=>victims(s,p,i).length*10+s.map.tiles[i].vs.filter(v=>s.buildings[v]?.p!==p&&s.buildings[v]).length);
-    return {t,victim:victims(s,p,t)[0]};
+  const colonized=owned(s,p);
+  const production=goods.map((_,i)=>colonized.reduce((total,[v,b])=>total+s.map.vertices[v].tiles.reduce((rate,t)=>{
+    const tile=s.map.tiles[t];
+    return rate+(tile.g===i&&tile.n&&t!==s.auditor?(6-Math.abs(7-tile.n))*b.level:0);
+  },0),0));
+  const site=v=>{
+    const tiles=s.map.vertices[v].tiles.map(t=>s.map.tiles[t]);
+    const yieldScore=tiles.reduce((sum,t)=>sum+(t.n?6-Math.abs(7-t.n):0),0);
+    const port=s.map.ports.find(entry=>ends(s,entry.e).includes(v));
+    const variety=hard?new Set(tiles.filter(t=>t.g>=0&&!production[t.g]).map(t=>t.g)).size*2:0;
+    const cargo=profile?.port>=8&&port&&s.freight.some(o=>o.owner===null&&(port.g<0||port.g===o.g))?3:0;
+    return yieldScore+(port?profile?.port??3:0)+variety+cargo;
   };
-  if(s.phase==='setupPost')return {type:'post',at:best(legal(s,p,'post'),site)};
+  const best=(ids,rank)=>ids.sort((a,b)=>rank(b)-rank(a))[0];
+  const scores=hard||player.role==='adaptive'?s.players.map((_,i)=>points(s,i)):null;
+  const auditChoice=()=>{
+    const rank=i=>{
+      const tile=s.map.tiles[i];
+      const nearby=victims(s,p,i);
+      if(!hard)return nearby.length*10+tile.vs.filter(v=>s.buildings[v]?.p!==p&&s.buildings[v]).length;
+      const pip=tile.n?6-Math.abs(7-tile.n):0;
+      return nearby.length+pip*tile.vs.reduce((sum,v)=>{
+        const b=s.buildings[v];
+        if(!b)return sum;
+        return sum+b.level*(b.p===p?-4:1+scores[b.p]/5);
+      },0);
+    };
+    const t=best(s.map.tiles.flatMap((_,i)=>i===s.auditor||!charted(s,i)?[]:[i]),rank);
+    const options=victims(s,p,t);
+    return {t,victim:hard?best(options,i=>scores[i]):options[0]};
+  };
+  if(s.phase==='setupPost'){
+    const rank=s.bank?v=>{
+      const existing=new Set(owned(s,p).flatMap(([id])=>s.map.vertices[id].tiles.map(t=>s.map.tiles[t].g)));
+      const adjacent=s.map.vertices[v].tiles.map(t=>s.map.tiles[t].g).filter(g=>g>=0);
+      const variety=new Set(adjacent.filter(g=>!existing.has(g)));
+      return site(v)+variety.size*2;
+    }:site;
+    return {type:'post',at:best(legal(s,p,'post'),rank)};
+  }
   const rankRoute=e=>Math.max(...ends(s,e).map(v=>spot(s,v)?site(v):Math.max(0,...s.map.vertices[v].edges.map(x=>neighbor(s,x,v)).filter(w=>spot(s,w)).map(site))-4));
   if(s.phase==='setupRoute')return {type:'route',at:best(legal(s,p,'route'),rankRoute)};
   if(s.phase==='roll')return {type:'roll'};
   if(s.phase==='audit')return {type:'move',...auditChoice()};
-  if(decision>=13)return {type:'end'};
+  if(decision>=(profile&&level==='easy'?6:13))return {type:'end'};
   const shipment=s.freight.findIndex((_,i)=>canShip(s,p,i));
   if(shipment>=0)return {type:'ship',at:shipment};
-  const offer=s.offers.find(o=>o.to===p&&o.until>Date.now()&&canPay(hand,o.get));
-  if(offer){
-    const value=(bundle,own)=>bundle.reduce((n,x,g)=>n+x*(g===5?1:s.prices[g]+(own&&hand[g]<=1?1:0)),0);
-    return {type:value(offer.give,false)>=value(offer.get,true)?'accept':'decline',id:offer.id};
-  }
+  const response=botOfferResponse(s,i=>i===p);
+  if(response)return response.intent;
   const playable=playerCard(s,p);
   if(playable?.kind==='audit')return {type:'play',kind:'audit',...auditChoice()};
   if(playable?.kind==='roads')return {type:'play',kind:'roads'};
@@ -468,28 +724,79 @@ export function automatic(s,p,decision=0){
     if(scarce.length>=2)return {type:'play',kind:'windfall',goods:scarce.slice(0,2)};
   }
   if(playable?.kind==='corner')return {type:'play',kind:'corner',g:best(goods.map((_,i)=>i),i=>s.prices[i]-hand[i])};
-  const candidates=['exchange','post','route'].flatMap(type=>{
+  let priority=profile?.priority??['exchange','post','route'];
+  if(player.role==='adaptive'&&scores[p]<Math.max(...scores)-2){
+    priority=s.awards.network===p?['exchange','post','card','route']:['route','exchange','post','card'];
+  }
+  if(player.role==='planner'&&level!=='easy'&&player.cards.some(c=>c.kind==='objective4')){
+    priority=['post','exchange','route','card'];
+  }
+  const fleet=legal(s,p,'fleet')[0];
+  const navalGoal=fleet!==undefined&&(player.role==='navigator'||player.role==='merchant'&&s.round>=4);
+  if(navalGoal&&canPay(hand,cost.fleet))return {type:'fleet',at:fleet};
+  const candidates=priority.flatMap(type=>{
+    if(type==='card')return s.deck.length?[{type}]:[];
     const at=best(legal(s,p,type),type==='route'?rankRoute:site);
-    return at===undefined?[]:[{type,at}];
+    if(at===undefined)return [];
+    if(type!=='exchange'||!s.harvest)return [{type,at}];
+    const port=s.map.ports.some(o=>ends(s,o.e).includes(at));
+    const specialties=port&&player.role==='navigator'?['harbor','finance','trade']
+      :player.role==='merchant'?['trade','finance','industry']
+      :player.role==='planner'?['finance','industry','agriculture']:['industry','agriculture'];
+    const specialty=specialties.find(kind=>!hasSpecialty(s,p,kind))??'agriculture';
+    return [{type,at,specialty}];
   });
+  const winning=profile&&points(s,p)>=(s.goal??10)-1&&candidates.find(a=>['post','exchange'].includes(a.type)&&canPay(hand,cost[a.type]));
+  if(winning)return winning;
   for(const a of candidates)if(canPay(hand,cost[a.type])||(a.type==='route'&&s.free))return a;
   if(s.deck.length&&canPay(hand,cost.card)&&s.turn%3===0)return {type:'card'};
-  const target=(s.turn+p)%3===0?candidates.find(x=>x.type==='exchange')??candidates[0]:candidates.find(x=>x.type==='post')??candidates.at(-1);
-  const recipe=target?cost[target.type]:cost.card;
+  const goals=candidates.filter(a=>a.type!=='card');
+  if(s.deck.length)goals.push({type:'card'});
+  const deficits=type=>cost[type].reduce((sum,n,i)=>sum+Math.max(0,n-hand[i]),0);
+  const goal=profile&&level!=='easy'
+    ?goals.find(a=>deficits(a.type)===1)??goals[0]
+    :((s.turn+p)%3===0?candidates.find(x=>x.type==='exchange')??candidates[0]:candidates.find(x=>x.type==='post')??candidates.at(-1));
+  const shipmentGoal=player.role==='navigator'&&level!=='easy'
+    ?s.freight.find(o=>o.owner===null&&player.deliveries<2&&exportPort(s,p,o)&&o.cargo.reduce((n,x,i)=>n+Math.max(0,x-hand[i]),0)===1)
+    :null;
+  const recipe=shipmentGoal?.cargo??(navalGoal?cost.fleet:cost[goal?.type])??cost.card;
+  const proposal=tradeProposal(s,p,recipe,profile);
+  if(proposal)return proposal;
+  if(s.bank){
+    // Trade for a recipe we can complete this turn without spending its ingredients.
+    for(const {type} of goals){
+      const recipe=cost[type];
+      const missing=recipe.map((n,i)=>Math.max(0,n-hand[i]));
+      for(const [get,n] of missing.entries()){
+        if(n!==1||!s.bank[get]||missing.some((other,i)=>i!==get&&other))continue;
+        const give=best(goods.flatMap((_,i)=>i!==get&&hand[i]>=bankRate(s,p,i)+recipe[i]?[i]:[]),
+          i=>hand[i]-bankRate(s,p,i)-recipe[i]);
+        if(give!==undefined)return {type:'barter',give,get};
+      }
+    }
+  }
   const needs=goods.flatMap((_,i)=>hand[i]<recipe[i]&&s.players[p].flow[i]!==-1?[i]:[]);
   if(s.bank){
-    const get=needs.find(g=>s.bank[g]>0);
-    if(get!==undefined){
-      const give=goods.findIndex((_,g)=>g!==get&&hand[g]>=bankRate(s,p,g)+recipe[g]);
+    for(const get of needs){
+      if(!s.bank[get])continue;
+      const give=goods.findIndex((_,i)=>i!==get&&hand[i]>=bankRate(s,p,i)+recipe[i]);
       if(give>=0)return {type:'barter',give,get};
     }
+    if(s.deck.length&&canPay(hand,cost.card))return {type:'card'};
     return {type:'end'};
   }
-  const wanted=best(needs,i=>-quote(s,p,i,true));
+  const wanted=best(needs,i=>-quote(s,p,i,true)-(hard?production[i]*.3:0));
   if(wanted!==undefined){
     if(hand[5]>=quote(s,p,wanted,true))return {type:'buy',g:wanted};
     const g=best(goods.flatMap((_,i)=>hand[i]>recipe[i]+1&&s.players[p].flow[i]!==1?[i]:[]),i=>quote(s,p,i,false));
     if(g!==undefined)return {type:'sell',g};
+  }
+  if(player.role==='merchant'&&level!=='easy'&&!s.bank&&s.awards.market!==p){
+    const leaderVolume=s.awards.market===null?14:s.players[s.awards.market].volume;
+    if(player.volume>=leaderVolume-1){
+      const give=best(goods.flatMap((_,i)=>hand[i]>recipe[i]+1&&player.flow[i]!==1?[i]:[]),i=>quote(s,p,i,false));
+      if(give!==undefined)return {type:'sell',g:give};
+    }
   }
   return {type:'end'};
 }

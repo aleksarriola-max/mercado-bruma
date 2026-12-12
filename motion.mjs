@@ -9,6 +9,7 @@ export function changes(previous,next){
     routes:Object.keys(next.routes).filter(id=>previous.routes[id]===undefined),
     buildings:Object.keys(next.buildings).filter(id=>previous.buildings[id]?.level!==next.buildings[id].level),
     auditor:previous.auditor!==next.auditor,
+    trade:next.lastTrade?.sequence!==previous.lastTrade?.sequence?next.lastTrade:null,
     turn:previous.active!==next.active,
     victory:previous.winner===null&&next.winner!==null
   };
@@ -101,6 +102,12 @@ export function playMotion(change,game){
   if(change.auditor){
     const marker=mark('.auditor-piece','auditor-arrival');
     burst(marker,{count:9,range:35,delay:200,color:'#ddd0f1'});
+  }
+  if(change.trade){
+    const {port,kind}=change.trade;
+    const selector=kind==='shipment'?`[data-port="${port}"]`:kind==='barter'?'.reserve':'.seats';
+    const anchor=mark(selector,'trade-arrival');
+    burst(anchor,{count:9,range:52,delay:110,color:'#f2c568'});
   }
   if(change.turn)mark('.seat.current','turn-arrival');
   if(change.victory)burst(mark('.victory','victory-arrival'),{count:42,range:260,fall:true});

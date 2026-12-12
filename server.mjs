@@ -1,33 +1,25 @@
 import {createServer} from 'node:http';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {mkdirSync,readFileSync,readdirSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {randomBytes, randomInt} from 'node:crypto';
-import {apply,automatic,create,defaultRules,names} from './engine.mjs';
+import {randomBytes,randomInt} from 'node:crypto';
+import {apply,automatic,awaitingBotTrade,botOfferResponse,create,defaultRules,normalizeBotLevel,normalizeFormat} from './engine.mjs';
 import {roomView as view} from './view.mjs';
-const rooms=new Map();
-const rng=()=>randomInt(0,2**32)/2**32;
+
+const random=()=>randomInt(0,2**32)/2**32;
 const token=()=>randomBytes(24).toString('hex');
-const human=(name)=>({name:String(name??'').trim().slice(0,22)||'Invitado',token:token(),bot:false,last:Date.now(),missed:0,seen:new Set()});
-const assets=new Map([['/','index.html'],['/style.css','style.css'],['/app.mjs','app.mjs'],...['engine.mjs','view.mjs','local.mjs','motion.mjs','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg'].map(file=>['/'+file,file])]);
-const mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','mjs':'text/javascript; charset=utf-8','js':'text/javascript; charset=utf-8','webmanifest':'application/manifest+json','png':'image/png','jpg':'image/jpeg'};
+const makeSeat=(name,now,color,avatar)=>({
+  name:String(name??'').trim().slice(0,22)||'Invitado',token:token(),bot:false,
+  last:now,missed:0,seen:new Set(),color,avatar
+});
+const assets=new Map([['/','index.html'],...['style.css','app.mjs','engine.mjs','view.mjs','local.mjs','motion.mjs','sound.mjs','board3d.mjs','vendor/three.module.min.js','vendor/three.core.min.js','vendor/LICENSE','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg'].map(file=>['/'+file,file])]);
+const mime={'LICENSE':'text/plain; charset=utf-8','html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','mjs':'text/javascript; charset=utf-8','js':'text/javascript; charset=utf-8','webmanifest':'application/manifest+json','png':'image/png','jpg':'image/jpeg'};
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
-const touch=r=>{r.deadline=Date.now()+1000*(timers[r.game.phase]??0);};
-function act(r,p,a){
-  const old=r.game;
-  r.game=apply(old,p,a,rng);
-  r.seq++;
-  if(old.active!==r.game.active||old.phase!==r.game.phase||old.turn!==r.game.turn||old.step!==r.game.step){
-    r.decisions=0;touch(r);
-  } else r.decisions++;
-  r.next=Date.now()+450;
-}
-function start(r){
-  while(r.seats.length<r.size)r.seats.push({...human('Mesa '+names[r.seats.length]),bot:true});
-  r.game=create(r.seats.map(({name,bot})=>({name,bot})),rng,r.rules);
-  r.seq++;touch(r);
-  r.next=Date.now()+500;
-}
+const onlineGrace=60000;
+const retention=7*24*3600000;
 const json=(res,code,body)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(body));
+
 async function input(req){
   let data='';
   for await(const part of req){
@@ -36,86 +28,205 @@ async function input(req){
   }
   return JSON.parse(data||'{}');
 }
-setInterval(()=>{
-  const now=Date.now();
-  for(const [key,r] of rooms){
-    if(now-r.last>6*3600000){rooms.delete(key);continue;}
-    const s=r.game;
-    if(!s||s.winner!==null||now<r.next)continue;
-    const auto=i=>r.seats[i].bot||now-r.seats[i].last>60000||r.seats[i].missed>=2;
-    try {
-      if(s.phase==='discard'){
-        const i=s.discard.findIndex((n,i)=>n&&(auto(i)||now>=r.deadline));
-        if(i>=0)act(r,i,automatic(s,i));
-      } else if(auto(s.active))act(r,s.active,automatic(s,s.active,r.decisions));
-      else if(now>=r.deadline){
-        r.seats[s.active].missed++;
-        act(r,s.active,s.phase==='build'?{type:'end'}:automatic(s,s.active));
-      } else if(s.phase==='build'){
-        const offer=s.offers.find(o=>auto(o.to)&&o.until>now);
-        if(offer){
-          const hand=s.players[offer.to].hand;
-          const value=b=>b.reduce((n,x,g)=>n+x*(g===5?1:s.prices[g]),0);
-          const accept=offer.get.every((x,g)=>x<=hand[g])&&offer.give.every((x,g)=>x<=s.players[offer.from].hand[g])&&value(offer.give)>=value(offer.get);
-          act(r,offer.to,{type:accept?'accept':'decline',id:offer.id});
-        }
+function touch(r,now){
+  r.deadline=now+1000*(timers[r.game.phase]??0);
+}
+function act(r,p,a,now,rng){
+  const old=r.game;
+  r.game=apply(old,p,a,rng);
+  r.seq++;
+  if(old.active!==r.game.active||old.phase!==r.game.phase||old.turn!==r.game.turn||old.step!==r.game.step){
+    r.decisions=0;
+    touch(r,now);
+  }else r.decisions++;
+  r.next=now+450;
+}
+function start(r,now,rng){
+  while(r.seats.length<r.size)r.seats.push({...makeSeat('Rival',now),bot:true});
+  r.game=create(r.seats.map(({name,bot,color,avatar})=>({name,bot,color,avatar})),rng,r.rules);
+  r.game.players.forEach(({name,color,avatar},i)=>Object.assign(r.seats[i],{name,color,avatar}));
+  r.seq++;
+  r.decisions=0;
+  touch(r,now);
+  r.next=now+500;
+}
+function freshRoom(room){
+  return {...room,seats:room.seats.map(seat=>({...seat,seen:new Set(seat.seen)}))};
+}
+function openStore(directory,initialTime){
+  const rooms=new Map();
+  const filename=code=>join(directory,code+'.json');
+  if(directory){
+    mkdirSync(directory,{recursive:true,mode:0o700});
+    for(const file of readdirSync(directory)){
+      if(!/^[A-F0-9]{6}\.json$/.test(file))continue;
+      const code=file.slice(0,6),room=JSON.parse(readFileSync(filename(code),'utf8'));
+      if(room.code!==code||!Array.isArray(room.seats))throw Error('Partida guardada inválida: '+file);
+      if(initialTime-room.last>retention){unlinkSync(filename(code));continue;}
+      for(const seat of room.seats){
+        seat.seen=new Set(seat.seen);
+        seat.last=0;
+        seat.missed=0;
       }
-    } catch(error){console.error(r.code,s.phase,error.message);r.next=now+1500;}
+      rooms.set(code,room);
+    }
   }
-},250).unref();
-export const server=createServer(async(req,res)=>{
-  try {
-    const path=new URL(req.url,'http://localhost').pathname;
-    if(req.method==='GET'&&assets.has(path)){
-      const file=assets.get(path);
-      const html=await readFile(new URL(file,import.meta.url));
-      return res.writeHead(200,{'Content-Type':mime[file.split('.').pop()],'Cache-Control':'no-cache'}).end(html);
+  function commit(room){
+    room.savedAt=room.last;
+    if(directory){
+      const target=filename(room.code),temp=target+'.tmp';
+      try{
+        writeFileSync(temp,JSON.stringify(room,(_,value)=>value instanceof Set?[...value]:value),
+          {mode:0o600,flush:true});
+        renameSync(temp,target);
+      }catch(cause){
+        console.error('No se pudo guardar la sala',room.code,cause.message);
+        throw Object.assign(Error('No se pudo guardar la jugada. Vuelve a intentarlo.'),{status:503});
+      }
     }
-    if(req.method==='POST'&&path==='/api/create'){
-      const {name,size,solo,settings}=await input(req);
-      const rules=Object.fromEntries(Object.entries(defaultRules).map(([key,value])=>[
-        key,typeof settings?.[key]==='boolean'?settings[key]:value
-      ]));
-      let code;
-      do {code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
-      const seat=human(name),r={code,size:size===3?3:4,rules,seats:[seat],last:Date.now(),seq:0};
-      rooms.set(code,r);
-      if(solo)start(r);
-      return json(res,200,{token:seat.token,room:view(r,0)});
-    }
-    if(req.method==='POST'&&path==='/api/join'){
-      const {name,code}=await input(req);
-      const r=rooms.get(String(code).toUpperCase());
-      if(!r||r.game||r.seats.length>=r.size)throw Error('La sala no existe o ya cerró el acceso.');
-      const seat=human(name);
-      r.seats.push(seat);r.last=Date.now();r.seq++;
-      return json(res,200,{token:seat.token,room:view(r,r.seats.length-1)});
-    }
-    const match=/^\/api\/room\/([A-F0-9]{6})(\/action)?$/.exec(path);
-    if(!match)return json(res,404,{error:'Página desconocida.'});
-    const r=rooms.get(match[1]);
-    const p=r?.seats.findIndex(s=>s.token===req.headers.authorization)??-1;
-    if(p<0)return json(res,401,{error:'Tu asiento ya no está disponible.'});
-    const seat=r.seats[p];
-    const now=Date.now();
-    if(now-seat.last>15000)seat.missed=0;
-    seat.last=r.last=now;
-    if(req.method==='GET'&&!match[2])return json(res,200,view(r,p));
-    if(req.method!=='POST'||!match[2])return json(res,405,{error:'Método no permitido.'});
-    const a=await input(req);
-    if(typeof a.key!=='string'||a.key.length>80)throw Error('Identificador de acción inválido.');
-    if(seat.seen.has(a.key))return json(res,200,view(r,p));
-    if(!r.game){
-      if(a.type!=='start'||p!==0)throw Error('Solo el anfitrión puede abrir la mesa.');
-      start(r);
-    } else act(r,p,a.type==='offer'?{...a,id:token().slice(0,16)}:a);
-    seat.missed=0;
-    seat.seen.add(a.key);
-    if(seat.seen.size>512)seat.seen.delete(seat.seen.values().next().value);
-    return json(res,200,view(r,p));
-  } catch(error){
-    return json(res,400,{error:error.message});
+    rooms.set(room.code,room);
   }
-});
+  function remove(code){
+    if(directory)unlinkSync(filename(code));
+    rooms.delete(code);
+  }
+  return {rooms,commit,remove};
+}
+
+export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickMs=250}={}){
+  const {rooms,commit,remove}=openStore(dataDirectory,now());
+  const connected=(r,time)=>r.seats.some(seat=>!seat.bot&&seat.last>0&&time-seat.last<onlineGrace);
+  function tick(){
+    const time=now();
+    for(const [code,room] of rooms){
+      try{
+        if(time-room.last>retention){remove(code);continue;}
+        const s=room.game;
+        if(!s||s.winner!==null||time<room.next||!connected(room,time))continue;
+        const auto=i=>room.seats[i].bot||room.seats[i].missed>=2
+          ||time-room.seats[i].last>=onlineGrace&&time>=(room.rejoinedAt??0)+onlineGrace;
+        let player,intent,timedOut=false;
+        if(s.phase==='discard'){
+          player=s.discard.findIndex((n,i)=>n&&(auto(i)||time>=room.deadline));
+          if(player>=0)intent=automatic(s,player);
+        }else{
+          const response=botOfferResponse(s,auto,time);
+          player=response?.player??s.active;
+          if(response)intent=response.intent;
+          else if(auto(player)){
+            if(time>=room.deadline||!awaitingBotTrade(s,time))intent=automatic(s,player,room.decisions);
+          }else if(time>=room.deadline){
+            timedOut=true;
+            intent=s.phase==='build'?{type:'end'}:automatic(s,player);
+          }
+        }
+        if(intent){
+          const next=freshRoom(room);
+          if(timedOut)next.seats[player].missed++;
+          act(next,player,intent,time,rng);
+          commit(next);
+        }
+      }catch(error){
+        console.error(code,room.game?.phase,error.message);
+        room.next=time+1500;
+      }
+    }
+  }
+  const service=createServer(async(req,res)=>{
+    try{
+      const path=new URL(req.url,'http://localhost').pathname;
+      if(req.method==='GET'&&assets.has(path)){
+        const file=assets.get(path);
+        const html=await readFile(new URL(file,import.meta.url));
+        return res.writeHead(200,{'Content-Type':mime[file.split('.').pop()],'Cache-Control':'no-cache'}).end(html);
+      }
+      if(req.method==='POST'&&path==='/api/create'){
+        const {name,size,solo,settings,color,avatar}=await input(req);
+        const time=now();
+        const rules=Object.fromEntries(Object.entries(defaultRules).map(([key,value])=>[
+          key,typeof settings?.[key]==='boolean'?settings[key]:value
+        ]));
+        rules.botLevel=normalizeBotLevel(settings?.botLevel);
+        rules.format=normalizeFormat(settings?.format);
+        let code;
+        do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
+        const seat=makeSeat(name,time,color,avatar);
+        const room={code,size:size===3?3:4,rules,seats:[seat],last:time,seq:0};
+        if(solo)start(room,time,rng);
+        commit(room);
+        return json(res,200,{token:seat.token,room:view(room,0)});
+      }
+      if(req.method==='POST'&&path==='/api/join'){
+        const {name,code,color,avatar}=await input(req);
+        const old=rooms.get(String(code).toUpperCase());
+        if(!old||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
+        const room=freshRoom(old);
+        const seat=makeSeat(name,now(),color,avatar);
+        room.seats.push(seat);
+        room.last=seat.last;
+        room.seq++;
+        commit(room);
+        return json(res,200,{token:seat.token,room:view(room,room.seats.length-1)});
+      }
+      const match=/^\/api\/room\/([A-F0-9]{6})(\/action)?$/.exec(path);
+      if(!match)return json(res,404,{error:'Página desconocida.'});
+      const reading=req.method==='GET'&&!match[2];
+      const writing=req.method==='POST'&&!!match[2];
+      if(!reading&&!writing)return json(res,405,{error:'Método no permitido.'});
+      const a=writing?await input(req):null;
+      const old=rooms.get(match[1]);
+      const p=old?.seats.findIndex(seat=>!seat.bot&&seat.token===req.headers.authorization)??-1;
+      if(p<0)return json(res,401,{error:'Tu asiento ya no está disponible.'});
+      const time=now();
+      const wasEmpty=!connected(old,time);
+      const room=writing||wasEmpty?freshRoom(old):old;
+      const seat=room.seats[p];
+      if(time-seat.last>15000)seat.missed=0;
+      seat.last=room.last=time;
+      if(wasEmpty){
+        room.rejoinedAt=time;
+        if(room.game?.winner===null){
+          touch(room,time);
+          room.next=time+500;
+        }
+        commit(room);
+      }
+      if(reading){
+        if(dataDirectory&&time-(room.savedAt??0)>3600000)commit(room);
+        return json(res,200,view(room,p));
+      }
+      if(typeof a.key!=='string'||!a.key||a.key.length>80)throw Error('Identificador de acción inválido.');
+      if(seat.seen.has(a.key))return json(res,200,view(room,p));
+      if(a.expected&&room.game&&['turn','phase','step'].some(key=>a.expected[key]!==room.game[key])){
+        return json(res,409,{error:'El turno cambió. Revisa la mesa antes de repetir la jugada.'});
+      }
+      // Keep a committed reconnect snapshot separate from the mutation that follows.
+      const next=wasEmpty?freshRoom(room):room;
+      if(!next.game){
+        if(a.type!=='start'||p!==0)throw Error('Solo el anfitrión puede abrir la mesa.');
+        start(next,time,rng);
+      }else act(next,p,a.type==='offer'?{...a,id:token().slice(0,16)}:a,time,rng);
+      const accepted=next.seats[p];
+      accepted.missed=0;
+      accepted.seen.add(a.key);
+      if(accepted.seen.size>512)accepted.seen.delete(accepted.seen.values().next().value);
+      commit(next);
+      return json(res,200,view(next,p));
+    }catch(error){
+      return json(res,error.status??400,{error:error.message});
+    }
+  });
+  if(tickMs>0){
+    const timer=setInterval(tick,tickMs).unref();
+    service.once('close',()=>clearInterval(timer));
+  }
+  return service;
+}
+
+const executable=process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url;
+export const server=createMercadoServer(executable?
+  {dataDirectory:process.env.MERCADO_DATA_DIR??fileURLToPath(new URL('./data/',import.meta.url))}:{});
 const port=Number(process.env.PORT||4173);
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)server.listen(port,'0.0.0.0',()=>console.log(`Mercado está disponible en http://localhost:${port}`));
+if(executable)server.listen(port,process.env.HOST||'0.0.0.0',()=>{
+  console.log(`Mercado está disponible en http://localhost:${server.address().port}`);
+});

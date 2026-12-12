@@ -43,3 +43,38 @@ node scripts/build-demo.mjs
 ## Alcance actual
 
 Las salas multijugador viven en memoria del servidor. La mesa local conserva la partida en el navegador. Quedan pendientes persistencia de salas, repeticiones y una prueba de cuatro personas con medición de duración. Las pruebas automatizadas cubren partidas completas con bots, restauración local, embarques, recursos de instalación y disparadores de animación. El siguiente paso de diseño está en [la revisión de producto](ROADMAP.md).
+
+
+### Rivales
+
+Al iniciar una partida, el selector **Dificultad de rivales** ofrece Tranquila, Normal y Experta. La mesa asigna una combinación de rivales con prioridades distintas de comercio, expansión, cartas, embarque y adaptación a la clasificación. En Experta valoran también la diversidad de producción y el efecto del Auditor sobre quienes van en cabeza.
+
+Si un rival propone un intercambio durante su turno, puedes aceptarlo, rechazarlo o enviar una contraoferta. Tiene un plazo de 15 segundos para esperar tu respuesta. Después sigue jugando.
+
+### Tablero 3D
+
+El mapa usa Three.js r183 con geometría generada a partir del tablero de cada partida. Arrastra el océano para orbitar o usa los controles de cámara. Puedes volver al mapa ilustrado con el selector del tablero. Si el navegador no puede abrir WebGL, se muestra el mapa ilustrado. Las animaciones respetan la preferencia de movimiento reducido. La licencia MIT de Three.js está incluida en `vendor/LICENSE`.
+
+### Archipiélago y bolsas especializadas
+
+Las nuevas partidas de Mercado incluyen dos islas sin explorar. La receta **Nave** cuesta 2 de madera y 1 de fibra. Para abrir una ruta necesitas un puesto o una bolsa en el puerto de salida. Al explorar, la isla revela su material y dado, y puedes construir un puesto propio en el desembarcadero. Los contratos de la isla aparecen a partir de la tercera ronda si ya fue explorada.
+
+Al mejorar a bolsa, elige una especialización. Agrícola e Industrial aumentan la producción de materiales concretos. Comercial mejora los precios de compra y venta. Portuaria paga una moneda adicional por embarque si tienes una bolsa especializada en un puerto. Financiera paga una moneda por ronda. Las ventajas Comercial, Portuaria y Financiera no se acumulan.
+
+Al empezar una ronda, la cosecha anterior y los nuevos pedidos pueden mover los precios. El boletín del mercado indica qué materiales cambiaron. Reserva clásica y las partidas guardadas anteriores mantienen su configuración.
+
+### Duración, temporadas y guardado
+
+La partida **Rápida** se gana con 7 puntos de influencia, **Normal** con 10 y **Avanzada** con 13. En Mercado, cada tres rondas llega un evento que se anuncia una ronda antes. Reserva clásica conserva la producción y el intercambio de su modalidad.
+
+Antes de iniciar una mesa puedes elegir tu avatar y color. Si dos personas eligen el mismo color en una sala, la mesa asigna colores distintos. El menú Sonido activa la música y los efectos por separado. Ambos empiezan desactivados.
+
+**Guardar y salir** te devuelve al menú en una partida local. Usa **Continuar partida** para volver al mismo turno. Las partidas terminadas quedan en **Historial**, con estadísticas al cierre y seis logros. El historial, las preferencias y el guardado individual se almacenan en el navegador que estás usando.
+
+### Salas privadas y reconexión
+
+Ejecuta `npm start` con Node.js 22 o posterior. Abre el servidor en el navegador, crea una sala y comparte **Copiar enlace** con quienes pueden acceder a ese servidor. En una red local, abre primero la aplicación con la dirección del servidor en esa red para que la invitación también sea accesible desde otros dispositivos.
+
+El navegador guarda el asiento. Si se corta la conexión, espera a que termine la reconexión. Si pulsaste **Salir**, el menú ofrece **Volver a la sala** desde el mismo navegador. Las salas sin participantes conectados se detienen y tienen siete días de inactividad antes de caducar. El servidor guarda las jugadas y las claves de asiento en `data/`, que no se sube a GitHub. Configura `MERCADO_DATA_DIR` en un disco persistente si alojas el servidor. Usa un solo proceso de Mercado por directorio de datos.
+
+GitHub Pages ofrece la versión instalable para partidas locales contra bots. Para partidas privadas, usa el servidor de este repositorio.

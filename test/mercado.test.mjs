@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Readable} from 'node:stream';
-import {apply,automatic,canShip,create,points} from '../engine.mjs';
+import {apply,automatic,awaitingBotTrade,botOfferResponse,canShip,create,points,recipeQuote} from '../engine.mjs';
 import {server} from '../server.mjs';
 import {changes} from '../motion.mjs';
 
@@ -22,6 +22,7 @@ test('Un embarque consume la carga, paga la recompensa y reclama el contrato',()
   const influence=points(game,player);
   const next=apply(game,player,{type:'ship',at:0},rng);
   assert.equal(next.freight[0].owner,player);
+  assert.deepEqual(changes(game,next).trade,{sequence:1,kind:'shipment',port:port.e,p:player});
   assert.equal(points(next,player),influence+1);
   assert.deepEqual(next.players[player].hand,[0,0,0,0,0,2]);
   assert.throws(()=>apply(next,player,{type:'ship',at:0},rng));
@@ -67,7 +68,7 @@ test('Las animaciones se disparan por cambios de juego',()=>{
   const before={rollSerial:4,prices:[2,2],routes:{},buildings:{4:{level:1}},auditor:0,active:0,winner:null};
   const after={...before,rollSerial:5,prices:[3,2],routes:{5:0},buildings:{4:{level:2}},winner:0};
   assert.equal(changes(before,before).rolled,false);
-  assert.deepEqual(changes(before,after),{rolled:true,prices:[{i:0,delta:1}],routes:['5'],buildings:['4'],auditor:false,turn:false,victory:true});
+  assert.deepEqual(changes(before,after),{rolled:true,prices:[{i:0,delta:1}],routes:['5'],buildings:['4'],auditor:false,trade:null,turn:false,victory:true});
 });
 
 test('El servidor sirve los recursos de instalación',async()=>{
@@ -103,4 +104,76 @@ test('La reserva clásica mantiene 19 cartas por material durante una partida',(
     game=next;
   }
   assert.notEqual(game.winner,null);
+});
+
+test('Comprar faltantes respeta el puerto, la cotización y el presupuesto',()=>{
+  const rng=random(31);
+  const game=create([{name:'Luz'},{name:'Nico'},{name:'Cora'}],rng);
+  const player=game.active;
+  game.phase='build';
+  const port=game.map.ports.find(port=>port.g===4);
+  game.buildings[game.map.edges[port.e].a]={p:player,level:1};
+  game.players[player].hand=[0,2,0,0,0,20];
+  game.prices[4]=5;
+  const plan=recipeQuote(game,player,'exchange');
+  assert.deepEqual(plan,{missing:[0,0,0,0,3],blocked:[],total:11});
+  const purchase={type:'buy-recipe',kind:'exchange',total:plan.total};
+  assert.throws(()=>apply(game,player,{...purchase,total:10},rng),/cotización/);
+  const next=apply(game,player,purchase,rng);
+  assert.deepEqual(next.players[player].hand,[0,2,0,0,3,9]);
+  assert.equal(next.prices[4],6);
+  game.players[player].hand[5]=10;
+  assert.throws(()=>apply(game,player,purchase,rng),/monedas/);
+  assert.deepEqual(game.players[player].hand,[0,2,0,0,0,10]);
+  game.players[player].flow[4]=-1;
+  assert.throws(()=>apply(game,player,purchase,rng),/vendiste/);
+});
+
+test('Un bot clásico cambia su excedente para completar una ruta legal',()=>{
+  const rng=random(52);
+  const game=create([{name:'Ana'},{name:'Beto'},{name:'Cora'}],rng,{classic:true});
+  const player=game.active;
+  game.phase='build';
+  game.buildings[0]={p:player,level:1};
+  game.players[player].hand=[0,0,0,1,4,0];
+  game.bank[3]--;
+  game.bank[4]-=4;
+  const trade=automatic(game,player);
+  assert.deepEqual(trade,{type:'barter',give:4,get:0});
+  const traded=apply(game,player,trade,rng);
+  const build=automatic(traded,player,1);
+  assert.equal(build.type,'route');
+  assert.equal(apply(traded,player,build,rng).routes[build.at],player);
+});
+
+test('El rival ofrece su excedente y espera una respuesta humana sin repetir la oferta',()=>{
+  const rng=random(86);
+  let game=create([{name:'Luz'},{bot:true},{bot:true}],rng,{botLevel:'hard'});
+  assert.equal(game.botLevel,'hard');
+  assert.notEqual(game.players[1].role,game.players[2].role);
+  const p=1;
+  game.active=p;
+  game.phase='build';
+  game.turn=1;
+  game.players[p].role='merchant';
+  const material=game.map.tiles.find(t=>t.g===0);
+  const site=game.map.vertices.findIndex((v,i)=>i!==material.vs[0]&&!v.tiles.some(t=>game.map.tiles[t].g===0));
+  game.buildings[site]={p,level:1};
+  game.buildings[material.vs[0]]={p:0,level:1};
+  game.players[p].hand=[0,0,0,1,3,0];
+  game.players[0].hand=[2,0,0,0,0,0];
+  const offer=automatic(game,p);
+  assert.equal(offer.type,'offer');
+  assert.equal(offer.to,0);
+  assert.deepEqual(offer.get,[1,0,0,0,0,0]);
+  game=apply(game,p,offer,rng);
+  assert.equal(awaitingBotTrade(game),true);
+  assert.deepEqual(botOfferResponse(game,i=>i===0),{player:0,intent:{type:'accept',id:offer.id}});
+  const declined=apply(game,0,{type:'decline',id:offer.id},rng);
+  assert.notEqual(automatic(declined,p).type,'offer');
+  assert.equal(awaitingBotTrade(game,game.offers[0].until),false);
+  game=apply(game,0,{type:'accept',id:offer.id},rng);
+  assert.equal(awaitingBotTrade(game),false);
+  assert.equal(game.players[0].hand[4],1);
+  assert.equal(automatic(game,p).type,'route');
 });
