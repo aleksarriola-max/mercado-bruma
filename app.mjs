@@ -72,8 +72,41 @@ function lobby(){
   <ul>${Array.from({length:room.size},(_,i)=>`<li style="--seat:${color[i]}"><i></i>${esc(room.seats[i]?.name??'Asiento libre')}${i===0?' <small>Anfitrión</small>':''}</li>`).join('')}</ul>
   <button class="primary" data-local="invite">Copiar enlace</button> ${room.me===0?'<button data-act="start">Abrir mesa</button>':'<p>Esperando al anfitrión…</p>'}</section>`;
 }
+function shoreline({edges,vertices,tiles}){
+  const perimeter=edges.filter(edge=>edge.tiles.length===1);
+  const neighbors=new Map();
+  for(const edge of perimeter){
+    for(const [a,b] of [[edge.a,edge.b],[edge.b,edge.a]]){
+      if(!neighbors.has(a))neighbors.set(a,[]);
+      neighbors.get(a).push({next:b,tile:edge.tiles[0]});
+    }
+  }
+  const start=perimeter[0].a;
+  const coast=[];
+  let previous=-1,current=start;
+  do {
+    const {next,tile}=neighbors.get(current).find(link=>link.next!==previous);
+    coast.push({a:vertices[current],b:vertices[next],center:tiles[tile]});
+    previous=current;
+    current=next;
+  }while(current!==start);
+  const points=coast.flatMap(({a,b,center},i)=>{
+    const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+    const outward=Math.sign(-dy*((a.x+b.x)/2-center.x)+dx*((a.y+b.y)/2-center.y));
+    const nx=-dy/length*outward,ny=dx/length*outward;
+    return [.06,.22,.4,.57,.76,.92].map((t,j)=>{
+      const shape=[4,6,9,8,6,4][j]+2.5*Math.sin(i*2.81+j*2.17);
+      return [a.x+dx*t+nx*shape,a.y+dy*t+ny*shape];
+    });
+  });
+  const pair=point=>point.map(n=>n.toFixed(1)).join(' ');
+  const middle=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  return 'M'+pair(middle(points.at(-1),points[0]))+points.map((p,i)=>
+    'Q'+pair(p)+' '+pair(middle(p,points[(i+1)%points.length]))).join('')+'Z';
+}
 function map(g){
   const type=g.phase==='setupPost'?'post':g.phase==='setupRoute'?'route':selected;
+  const coastPath=shoreline(g.map);
   const targets=g.phase==='audit'||card==='audit';
   const line=(e,style,extra='')=>`<line x1="${g.map.vertices[e.a].x}" y1="${g.map.vertices[e.a].y}" x2="${g.map.vertices[e.b].x}" y2="${g.map.vertices[e.b].y}" class="${style}" ${extra}/>`;
   const focus='tabindex="0" role="button"';
@@ -94,8 +127,10 @@ function map(g){
   }).join('');
   const ports=g.map.ports.map(({g:j,e:id})=>{
     const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-    const px=x+(x-t.x)*.55,py=y+(y-t.y)*.55;
-    return `<g data-port="${id}"><title>${j<0?'Puerto general':'Puerto de '+goods[j]}</title><path d="M${x} ${y}L${px} ${py}" stroke="#a7b8a4" stroke-width="2"/><circle cx="${px}" cy="${py}" r="10" fill="#283e39" stroke="#a7b8a4"/><text x="${px}" y="${py+4}" class="port">${j<0?'⚓':glyph[j]}</text></g>`;
+    const dx=x-t.x,dy=y-t.y;
+    const px=x+dx*.72,py=y+dy*.72;
+    const angle=Math.atan2(dy,dx)*180/Math.PI;
+    return `<g data-port="${id}"><title>${j<0?'Puerto general':'Puerto de '+goods[j]}</title><g transform="translate(${x} ${y}) rotate(${angle})" class="pier"><path d="M-3 -4H28V4H-3Z"/><path d="M3 -4V4m5-8v8m5-8v8m5-8v8m5-8v8"/></g><circle cx="${px}" cy="${py}" r="9.5" class="harbor-buoy"/><text x="${px}" y="${py+4}" class="port">${j<0?'⚓':glyph[j]}</text></g>`;
   }).join('');
   const roads=Object.entries(g.routes).map(([id,p])=>line(g.map.edges[id],'route',`style="--seat:${color[p]}" data-route-id="${id}"`)).join('');
   const buildings=Object.entries(g.buildings).map(([id,b])=>{
@@ -121,12 +156,19 @@ function map(g){
   <defs>
     <clipPath id="hex-clip"><polygon points="${landHex}"/></clipPath>
     <linearGradient id="terrain-light" x2="0" y2="1"><stop stop-color="#ffe2a4" stop-opacity=".2"/><stop offset=".55" stop-color="#081e26" stop-opacity="0"/><stop offset="1" stop-color="#071e26" stop-opacity=".48"/></linearGradient>
-    <radialGradient id="deep-water"><stop stop-color="#265961"/><stop offset=".62" stop-color="#173a48"/><stop offset="1" stop-color="#102834"/></radialGradient>
-    <pattern id="currents" width="72" height="42" patternUnits="userSpaceOnUse"><path d="M0 12q9-5 18 0t18 0m14 20q7-4 14 0t14 0" fill="none" stroke="#9abdc0" opacity=".32"/></pattern>
+    <path id="coastline" d="${coastPath}"/>
+    <linearGradient id="sand" x2=".5" y2="1"><stop stop-color="#e5cf9d"/><stop offset=".54" stop-color="#a79b71"/><stop offset="1" stop-color="#79694f"/></linearGradient>
+    <filter id="tide-blur"><feGaussianBlur stdDeviation="4.8"/></filter>
+    <radialGradient id="ocean-light"><stop stop-color="#f2fff1" stop-opacity=".25"/><stop offset="1" stop-color="#f2fff1" stop-opacity="0"/></radialGradient>
     <g id="boat"><path class="wake" d="M-4 1q-8 3-20 0m16 4q-7 3-15 2"/><path d="M-9 1 10 1 6 5H-5Z" fill="#bb8a58"/><path d="M-1 1v-10l8 10Zm-2 0v-8l-6 8Z" fill="#f5dbaa"/></g>
   </defs>
-  <rect x="-10" y="-10" width="700" height="550" fill="url(#deep-water)"/>
-  <rect class="sea-current" x="-100" y="-50" width="850" height="640" fill="url(#currents)"/>
+  <ellipse class="ocean-shimmer" cx="90" cy="320" rx="180" ry="110" fill="url(#ocean-light)"/>
+  <use href="#coastline" class="coastal-shoal"/>
+  <use href="#coastline" class="coastal-break"/>
+  <use href="#coastline" class="coastal-foam"/>
+  <use href="#coastline" class="island-ridge"/>
+  <use href="#coastline" class="island-bank"/>
+  
   <g opacity=".68"><text x="574" y="64" class="compass">✧</text><text x="574" y="35" class="port">N</text></g>
   <use href="#boat" class="sailing sail-north" x="78" y="149"/><use href="#boat" class="sailing sail-south" x="527" y="398"/>
   ${tiles}${ports}${roads}${buildings}${moves}</svg>`;

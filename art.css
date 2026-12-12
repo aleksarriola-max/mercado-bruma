@@ -38,7 +38,6 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 .board-top,.board-bottom{background:linear-gradient(90deg,#11262f,#1e3840);min-height:42px;border-block:1px solid #68818a26}
 .board-top{color:#f0c783}.board-bottom{min-height:63px;color:#d3e0df}
 .map{background:#122c37}
-.sea-current{animation:water-drift 19s linear infinite;animation-delay:var(--elapsed);opacity:.46;pointer-events:none}
 .wake{fill:none;stroke:#b7e1de;stroke-width:1;opacity:.74}
 .sailing{animation:voyage 17s ease-in-out infinite alternate;animation-delay:var(--elapsed);pointer-events:none;filter:drop-shadow(1px 3px 3px #081e28)}
 .sail-south{animation-name:return-voyage;animation-duration:23s}
@@ -77,7 +76,6 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 .map-tip{background:#12262f;border-color:#c99f66}
 #toast:not(:empty){background:#193039;color:#ffe4ae;border-color:#b08b54}
 .fx-cargo{position:absolute;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;box-shadow:0 0 17px #ffd88cbf;border:1px solid #ffe0a8;background:#f1cf85;color:#25343b;font-weight:bold}
-@keyframes water-drift{to{transform:translate(72px,42px)}}
 @keyframes voyage{50%{transform:translate(19px,-23px) rotate(-3deg)}100%{transform:translate(43px,-51px)}}
 @keyframes return-voyage{50%{transform:translate(-25px,6px) rotate(3deg)}100%{transform:translate(-52px,16px)}}
 @keyframes harbor-light{from{transform:translateX(-3%);opacity:.38}to{transform:translateX(3%);opacity:.86}}
@@ -94,5 +92,28 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
   .mast{height:54px}.intro h1{font-size:clamp(39px,11vw,60px)}
 }
 @media(prefers-reduced-motion:reduce){
-  .sea-current,.sailing,.cover-light,.cand-vertex,.tile.producing .terrain-art,.tile.producing .terrain-rim,.building-drop .piece-body,.quote.price-up,.quote.price-down{animation:none}
+  .sailing,.cover-light,.cand-vertex,.tile.producing .terrain-art,.tile.producing .terrain-rim,.building-drop .piece-body,.quote.price-up,.quote.price-down{animation:none}
 }
+
+/* El mar llena todo el marco, incluyendo los márgenes del SVG. */
+.map{
+  background:
+    radial-gradient(ellipse at 50% 47%,transparent 35%,#031d2b8c 100%),
+    url('./art/mar-bruma.jpg') center/cover no-repeat,
+    #123e4e;
+}
+.coastal-shoal,.coastal-break,.coastal-foam,.island-ridge,.island-bank,.ocean-shimmer{pointer-events:none}
+.coastal-shoal{fill:#52b6a9;stroke:#4ed9c1;stroke-width:33;stroke-linejoin:round;opacity:.45;filter:url(#tide-blur)}
+.coastal-break{fill:none;stroke:#bde0b7;stroke-width:12;opacity:.26;stroke-linejoin:round}
+.coastal-foam{fill:none;stroke:#edfbdf;stroke-width:2.3;stroke-dasharray:2 4 8 5 3 7;stroke-linecap:round;opacity:.73;animation:shore-foam 15s linear infinite;animation-delay:var(--elapsed)}
+.island-ridge{fill:#153b3c;stroke:#082731;stroke-width:2.5;opacity:.53;transform:translate(1px,3px)}
+.island-bank{fill:url(#sand);stroke:#e5d6ad;stroke-width:1.35;stroke-linejoin:round}
+.ocean-shimmer{mix-blend-mode:screen;animation:ocean-shimmer 15s ease-in-out infinite alternate;animation-delay:var(--elapsed)}
+.tile>polygon:first-child{stroke:none}
+.terrain-rim{stroke:#f4eaca;stroke-width:.8;stroke-opacity:.45;filter:drop-shadow(0 1px 1px #031e23ad)}
+.pier path:first-child{fill:#b98c5e;stroke:#462e22;stroke-width:1.8}
+.pier path+path{stroke:#674638;stroke-width:.85;fill:none}
+.harbor-buoy{fill:#1f3f46;stroke:#efd6a6;stroke-width:1.2}
+@keyframes shore-foam{to{stroke-dashoffset:-145}}
+@keyframes ocean-shimmer{from{transform:translate(-19px,-22px);opacity:.28}to{transform:translate(33px,18px);opacity:.85}}
+@media(prefers-reduced-motion:reduce){.coastal-foam,.ocean-shimmer{animation:none}}
