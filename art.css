@@ -124,3 +124,18 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 .camera-tools button:hover{background:#3d5552}
 .tile .chip{filter:drop-shadow(0 3px 1px #0a1f26cc)}
 .building .piece-body{filter:drop-shadow(2px 5px 2px #0a1f26cf)}
+
+.mode-choice{display:flex!important;align-items:center;gap:6px;margin-top:10px}
+.construction-header{margin:12px 0 6px;color:#f5ddb3;font:600 15px Georgia,serif}
+.build-list{display:grid;gap:5px}
+.recipe{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#152630;border:1px solid #405861;border-radius:6px}
+.recipe.chosen{border-color:#efc476;background:#323e3d}
+.recipe b{font-size:13px}.recipe small{margin-left:7px}.recipe button{font-size:11px;padding:4px 7px}
+.recipe-hint{display:block;color:#c2d0cc;font-size:11px;margin-top:1px}
+.material{color:#f3d78c;white-space:nowrap}.material.short{color:#f4aa96}
+.reserve-stock>div{display:grid;grid-template-columns:25px 1fr auto;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #456069}
+.reserve p{font-size:12px;color:var(--muted);margin:8px 0}
+.trade-fields>label:has(small){grid-template-columns:1fr 56px}
+.trade-fields>label:has(small) input{grid-column:2;grid-row:1/3}
+.trade-fields>label small{color:var(--muted);font-weight:400}
+#discard-count{color:#f8d694}

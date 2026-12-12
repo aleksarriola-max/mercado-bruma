@@ -89,3 +89,18 @@ test('El servidor sirve los recursos de instalación',async()=>{
   }
   assert.equal((await get('/sw.js')).status,200);
 });
+
+test('La reserva clásica mantiene 19 cartas por material durante una partida',()=>{
+  const rng=random(41);
+  let game=create([{name:'Ana'},{name:'Beto'},{name:'Cora'}],rng,{classic:true});
+  let decisions=0;
+  for(let j=0;j<1400&&game.winner===null;j++){
+    const p=game.phase==='discard'?game.discard.findIndex(Boolean):game.active;
+    const next=apply(game,p,automatic(game,p,decisions),rng);
+    next.bank.forEach((stock,g)=>assert.equal(stock+next.players.reduce((n,player)=>n+player.hand[g],0),19));
+    assert.ok(next.players.every(player=>player.hand[5]===0));
+    decisions=next.active===game.active&&next.turn===game.turn&&next.phase===game.phase?decisions+1:0;
+    game=next;
+  }
+  assert.notEqual(game.winner,null);
+});

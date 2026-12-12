@@ -1,4 +1,4 @@
-import {canShip,legal,longest,points,quote,victims} from './engine.mjs?v=relieve';
+import {bankRate,canShip,legal,longest,points,quote,victims} from './engine.mjs?v=reglas';
 
 export function roomView(r,p){
   const summary={code:r.code,me:p,size:r.size,rules:r.rules,seq:r.seq,deadline:r.deadline,seats:r.seats.map(({name,bot,last})=>({name,bot,online:Date.now()-last<15000}))};
@@ -11,6 +11,7 @@ export function roomView(r,p){
     shipments:s.freight.map((_,id)=>canShip(s,p,id)),
     offers:offers.filter(o=>o.until>Date.now()&&(o.to===p||o.from===p)),
     moves:Object.fromEntries(['route','post','exchange'].map(type=>[type,legal(s,p,type)])),
+    rates:s.bank?Array.from({length:5},(_,i)=>bankRate(s,p,i)):null,
     quotes:s.prices.map((_,g)=>({buy:quote(s,p,g,true),sell:quote(s,p,g,false)})),
     targets:s.map.tiles.map((_,t)=>victims(s,p,t))}};
 }

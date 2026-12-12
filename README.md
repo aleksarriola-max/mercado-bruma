@@ -16,6 +16,12 @@ Desde un navegador compatible puedes instalar Mercado como aplicación web. La i
 
 Para jugar en la misma red, abre la dirección de red del equipo anfitrión con el puerto 4173 y comparte el enlace de sala desde esa dirección. Para redes distintas, ejecuta el servidor en un alojamiento Node accesible por todos. La variable `PORT` cambia el puerto.
 
+## Construcción y reserva clásica
+
+Las recetas se comparten entre ambas modalidades. Una ruta cuesta madera y arcilla. Un puesto cuesta madera, arcilla, fibra y grano. Mejorar un puesto a bolsa cuesta 2 de grano y 3 de metal. Una carta cuesta grano, fibra y metal. La colocación inicial es gratuita. Los materiales se descuentan al construir en una ubicación válida o al confirmar la compra de una carta.
+
+**Configurar mesa → Usar reglas de reserva clásica** activa dos dados normales, una reserva de 19 unidades por material y canjes de cuatro iguales por uno, tres desde un puerto general o dos desde un puerto del material. La distinción de auditorías se disputa desde la tercera carta de Auditoría jugada. Esta modalidad conserva la isla aleatoria y los objetivos propios de Bruma.
+
 ## Demo de portafolio en GitHub Pages
 
 La demo estática conserva la partida con bots en el navegador. Una primera visita en línea permite guardar la interfaz para jugar sin red. Las salas privadas se ejecutan en el servidor Node.
