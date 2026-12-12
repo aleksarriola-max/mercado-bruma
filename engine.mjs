@@ -471,7 +471,18 @@ export function apply(previous,p,a,rng){
     s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:Date.now()+(player.bot?15000:45000)});
   } else {
     check(p===s.active,'Es el turno de otra colonia.');
-    if(a.type==='fleet'){
+    if(a.type==='bot-barter'){
+      check(s.phase==='build'&&player.bot&&s.bank&&player.lastOfferRound!==s.round,'El intercambio no está disponible.');
+      const other=s.players[a.to];
+      check(a.to!==p&&other?.bot&&Number.isInteger(a.give)&&Number.isInteger(a.get)
+        &&a.give>=0&&a.give<5&&a.get>=0&&a.get<5&&a.give!==a.get,'El intercambio no está disponible.');
+      check(hand[a.give]>1&&hand[a.get]<2&&other.hand[a.get]>1&&other.hand[a.give]<2,'La mano cambió. Revisa el intercambio.');
+      hand[a.give]--;other.hand[a.give]++;
+      other.hand[a.get]--;hand[a.get]++;
+      player.lastOfferRound=s.round;
+      s.lastTrade={sequence:(s.lastTrade?.sequence??0)+1,kind:'offer',p,from:a.to};
+      note(s,`${player.name} dio ${goods[a.give].toLowerCase()} a ${other.name} a cambio de ${goods[a.get].toLowerCase()}.`);
+    } else if(a.type==='fleet'){
       check(Number.isInteger(a.at)&&legal(s,p,'fleet').includes(a.at),'Necesitas controlar el puerto de salida y una ruta marítima sin dueño.');
       check(canPay(hand,cost.fleet),'No tienes los materiales para la nave.');
       transfer(hand,null,cost.fleet);
@@ -654,6 +665,24 @@ function tradeProposal(s,p,recipe,profile,now=Date.now()){
   get[wanted]=1;
   return {type:'offer',id:`bot-${p}-${s.turn}`,to:partner,give,get};
 }
+function pairedClassicTrade(s,p,goals){
+  const player=s.players[p];
+  if(!player.bot||player.lastOfferRound===s.round)return null;
+  const {hand}=player;
+  for(const {type} of goals){
+    const recipe=cost[type];
+    const missing=recipe.map((n,i)=>Math.max(0,n-hand[i]));
+    const get=missing.indexOf(1);
+    if(get<0||hand[get]>=2||missing.some((n,i)=>i!==get&&n))continue;
+    const giveOptions=goods.flatMap((_,i)=>i!==get&&hand[i]>=recipe[i]+2?[i]:[]);
+    for(const give of giveOptions){
+      // Each rival evaluates its own half. Keep at least one unit of what it gives up.
+      const to=s.players.findIndex((other,i)=>i!==p&&other.bot&&other.hand[get]>1&&other.hand[give]<2);
+      if(to>=0)return {type:'bot-barter',to,give,get};
+    }
+  }
+  return null;
+}
 export function automatic(s,p,decision=0){
   const player=s.players[p];
   const {hand}=player;
@@ -676,9 +705,9 @@ export function automatic(s,p,decision=0){
     const tiles=s.map.vertices[v].tiles.map(t=>s.map.tiles[t]);
     const yieldScore=tiles.reduce((sum,t)=>sum+(t.n?6-Math.abs(7-t.n):0),0);
     const port=s.map.ports.find(entry=>ends(s,entry.e).includes(v));
-    const variety=hard?new Set(tiles.filter(t=>t.g>=0&&!production[t.g]).map(t=>t.g)).size*2:0;
+    const variety=profile?new Set(tiles.filter(t=>t.g>=0&&!production[t.g]).map(t=>t.g)).size*(hard?2:1):0;
     const cargo=profile?.port>=8&&port&&s.freight.some(o=>o.owner===null&&(port.g<0||port.g===o.g))?3:0;
-    return yieldScore+(port?profile?.port??3:0)+variety+cargo;
+    return yieldScore+(port?Math.min(profile?.port??3,6):0)+variety+cargo;
   };
   const best=(ids,rank)=>ids.sort((a,b)=>rank(b)-rank(a))[0];
   const scores=hard||player.role==='adaptive'?s.players.map((_,i)=>points(s,i)):null;
@@ -748,14 +777,29 @@ export function automatic(s,p,decision=0){
   });
   const winning=profile&&points(s,p)>=(s.goal??10)-1&&candidates.find(a=>['post','exchange'].includes(a.type)&&canPay(hand,cost[a.type]));
   if(winning)return winning;
-  for(const a of candidates)if(canPay(hand,cost[a.type])||(a.type==='route'&&s.free))return a;
+  const available=candidates.filter(a=>canPay(hand,cost[a.type])||(a.type==='route'&&s.free));
+  const productive=available.find(a=>a.type==='post'||a.type==='exchange');
+  const expansion=available.find(a=>a.type==='route'&&ends(s,a.at).some(v=>spot(s,v)));
+  const freeRoute=s.free&&available.find(a=>a.type==='route');
+  if(freeRoute)return freeRoute;
+  if(profile&&productive&&!(player.role==='builder'&&expansion&&productive.type==='exchange'&&s.round<5))return productive;
+  if(profile&&expansion&&(player.role==='builder'||!productive))return expansion;
+  const buildingGoal=candidates.find(a=>['post','exchange'].includes(a.type)&&cost[a.type].reduce((sum,n,i)=>sum+Math.max(0,n-hand[i]),0)===1);
+  if(available.length&&(!profile||!buildingGoal))return available[0];
   if(s.deck.length&&canPay(hand,cost.card)&&s.turn%3===0)return {type:'card'};
   const goals=candidates.filter(a=>a.type!=='card');
   if(s.deck.length)goals.push({type:'card'});
   const deficits=type=>cost[type].reduce((sum,n,i)=>sum+Math.max(0,n-hand[i]),0);
-  const goal=profile&&level!=='easy'
-    ?goals.find(a=>deficits(a.type)===1)??goals[0]
+  let goal=profile&&level!=='easy'
+    ?buildingGoal??goals.find(a=>deficits(a.type)===1)??goals[0]
     :((s.turn+p)%3===0?candidates.find(x=>x.type==='exchange')??candidates[0]:candidates.find(x=>x.type==='post')??candidates.at(-1));
+  if(profile&&!s.bank&&level!=='easy'&&!buildingGoal){
+    const attainable=goals.find(a=>{
+      const plan=recipeQuote(s,p,a.type);
+      return plan.total>0&&!plan.blocked.length&&plan.total<=hand[5];
+    });
+    if(attainable)goal=attainable;
+  }
   const shipmentGoal=player.role==='navigator'&&level!=='easy'
     ?s.freight.find(o=>o.owner===null&&player.deliveries<2&&exportPort(s,p,o)&&o.cargo.reduce((n,x,i)=>n+Math.max(0,x-hand[i]),0)===1)
     :null;
@@ -763,6 +807,8 @@ export function automatic(s,p,decision=0){
   const proposal=tradeProposal(s,p,recipe,profile);
   if(proposal)return proposal;
   if(s.bank){
+    const exchange=pairedClassicTrade(s,p,goals);
+    if(exchange)return exchange;
     // Trade for a recipe we can complete this turn without spending its ingredients.
     for(const {type} of goals){
       const recipe=cost[type];
@@ -783,12 +829,12 @@ export function automatic(s,p,decision=0){
       if(give>=0)return {type:'barter',give,get};
     }
     if(s.deck.length&&canPay(hand,cost.card))return {type:'card'};
-    return {type:'end'};
+    return available[0]??{type:'end'};
   }
   const wanted=best(needs,i=>-quote(s,p,i,true)-(hard?production[i]*.3:0));
   if(wanted!==undefined){
     if(hand[5]>=quote(s,p,wanted,true))return {type:'buy',g:wanted};
-    const g=best(goods.flatMap((_,i)=>hand[i]>recipe[i]+1&&s.players[p].flow[i]!==1?[i]:[]),i=>quote(s,p,i,false));
+    const g=best(goods.flatMap((_,i)=>hand[i]>Math.max(recipe[i],production[i]>4?0:1)&&s.players[p].flow[i]!==1?[i]:[]),i=>quote(s,p,i,false)+production[i]*.15);
     if(g!==undefined)return {type:'sell',g};
   }
   if(player.role==='merchant'&&level!=='easy'&&!s.bank&&s.awards.market!==p){
@@ -798,7 +844,7 @@ export function automatic(s,p,decision=0){
       if(give!==undefined)return {type:'sell',g:give};
     }
   }
-  return {type:'end'};
+  return available[0]??{type:'end'};
 }
 function playerCard(s,p){
   return !s.used&&s.players[p].cards.find(c=>!c.kind.startsWith('objective')&&c.turn<s.turn);

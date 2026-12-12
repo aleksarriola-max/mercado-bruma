@@ -1,7 +1,7 @@
-import {avatars,botLevels,botProfiles,cost,goods,matchFormats,objectives,playerColor,recipeQuote,seasonAt,seasons,seatPalette,specializations} from './engine.mjs?v=salas-2';
-import {localRequest} from './local.mjs?v=salas-2';
-import {changes,playMotion} from './motion.mjs?v=salas-2';
-import {createSound} from './sound.mjs?v=salas-2';
+import {avatars,botLevels,botProfiles,cost,goods,matchFormats,objectives,playerColor,recipeQuote,seasonAt,seasons,seatPalette,specializations} from './engine.mjs?v=ritmo';
+import {localRequest} from './local.mjs?v=ritmo';
+import {changes,playMotion} from './motion.mjs?v=ritmo';
+import {createSound} from './sound.mjs?v=ritmo';
 const base=new URL('./',import.meta.url);
 const standalone=location.protocol==='file:';
 const localMode=standalone||!!document.querySelector('meta[name="mercado-demo"]')||location.hostname.endsWith('.github.io')||new URL(location.href).searchParams.get('local')==='1';
@@ -50,7 +50,7 @@ try{
 
 function loadIsland(){
   if(!sceneLoading){
-    sceneLoading=Promise.all([import('./vendor/three.module.min.js'),import('./board3d.mjs?v=salas-2')])
+    sceneLoading=Promise.all([import('./vendor/three.module.min.js'),import('./board3d.mjs?v=ritmo')])
       .then(([THREE,{createBoard3D}])=>createBoard3D(THREE,{onLoss:fallbackIsland,seatColor:playerColor}));
   }
   return sceneLoading;

@@ -1,5 +1,5 @@
-import {apply,automatic,awaitingBotTrade,botOfferResponse,create} from './engine.mjs?v=salas-2';
-import {roomView} from './view.mjs?v=salas-2';
+import {apply,automatic,awaitingBotTrade,botOfferResponse,create} from './engine.mjs?v=ritmo';
+import {roomView} from './view.mjs?v=ritmo';
 
 const storageKey='mercado-bot-table-v2';
 let table;

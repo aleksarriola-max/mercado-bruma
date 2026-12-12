@@ -1,4 +1,4 @@
-import {avatars,bankRate,canShip,charted,legal,longest,points,quote,seatPalette,victims} from './engine.mjs?v=salas-2';
+import {avatars,bankRate,canShip,charted,legal,longest,points,quote,seatPalette,victims} from './engine.mjs?v=ritmo';
 
 // Game snapshots are immutable after apply. Polling reuses their derived views
 // while presence, the deadline and offer expiry continue to update.
