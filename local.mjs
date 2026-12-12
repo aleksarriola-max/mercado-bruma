@@ -1,5 +1,5 @@
-import {apply,automatic,create,names} from './engine.mjs';
-import {roomView} from './view.mjs';
+import {apply,automatic,create,names} from './engine.mjs?v=relieve';
+import {roomView} from './view.mjs?v=relieve';
 
 const storageKey='mercado-bot-table-v2';
 let table;

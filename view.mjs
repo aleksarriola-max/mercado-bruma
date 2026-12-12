@@ -1,4 +1,4 @@
-import {canShip,legal,longest,points,quote,victims} from './engine.mjs';
+import {canShip,legal,longest,points,quote,victims} from './engine.mjs?v=relieve';
 
 export function roomView(r,p){
   const summary={code:r.code,me:p,size:r.size,rules:r.rules,seq:r.seq,deadline:r.deadline,seats:r.seats.map(({name,bot,last})=>({name,bot,online:Date.now()-last<15000}))};

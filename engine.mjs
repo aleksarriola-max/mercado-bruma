@@ -18,9 +18,41 @@ const shuffle = (items,rng) => {
   }
   return items;
 };
+const hexSteps=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const hexRadius=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+function randomIsland(rng){
+  const land=new Map();
+  for(let q=-2;q<=2;q++)for(let r=-2;r<=2;r++){
+    if(hexRadius(q,r)<=2)land.set(`${q},${r}`,[q,r]);
+  }
+  const ring=(q,r)=>hexSteps.map(([x,y])=>land.has(`${q+x},${r+y}`));
+  function coastlineCell(q,r,min,max){
+    const cells=ring(q,r);
+    const count=cells.filter(Boolean).length;
+    return count>=min&&count<=max&&cells.filter((shore,i)=>shore&&!cells[(i+1)%6]).length===1;
+  }
+  const edits=3+Math.floor(rng()*3);
+  for(let step=0;step<edits;step++){
+    const removable=[...land.values()].filter(([q,r])=>coastlineCell(q,r,2,4));
+    if(!removable.length)break;
+    const [q,r]=removable[Math.floor(rng()*removable.length)];
+    land.delete(`${q},${r}`);
+    const available=new Map();
+    for(const [a,b] of land.values())for(const [x,y] of hexSteps){
+      const u=a+x,v=b+y,key=`${u},${v}`;
+      if(hexRadius(u,v)<=3&&!land.has(key)&&key!==`${q},${r}`&&coastlineCell(u,v,2,4)){
+        available.set(key,[u,v]);
+      }
+    }
+    const options=[...available.values()];
+    const [u,v]=options.length?options[Math.floor(rng()*options.length)]:[q,r];
+    land.set(`${u},${v}`,[u,v]);
+  }
+  return [...land.values()].sort(([a,b],[c,d])=>b-d||a-c);
+}
 export function board(rng) {
   const tiles=[], vertices=[], edges=[], keys=new Map(), links=new Map();
-  const shape=[[-1,-2],[0,-2],[1,-2],[2,-2],[-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-2,1],[-1,1],[0,1],[1,1],[0,2]];
+  const shape=randomIsland(rng);
   const terrain=shuffle([0,0,0,0,1,1,1,1,2,2,2,3,3,3,3,4,4,4,-1],rng);
   for(const [q,r] of shape){
     const id=tiles.length, x=340+Math.sqrt(3)*55*(q+r/2), y=258+82.5*r;
@@ -51,20 +83,34 @@ export function board(rng) {
   }
   const adjacent=(a,b)=>tiles[a].es.some(e=>edges[e].tiles.includes(b));
   const productive=tiles.map((_,i)=>i).filter(i=>tiles[i].g>=0);
-  const hot=[];
-  for(const i of shuffle([...productive],rng)) {
-    if(hot.every(j=>!adjacent(i,j))) hot.push(i);
-    if(hot.length===4) break;
+  function pickHot(options,remaining){
+    if(!remaining)return [];
+    for(let i=0;i<=options.length-remaining;i++){
+      const tile=options[i];
+      const rest=pickHot(options.slice(i+1).filter(next=>!adjacent(tile,next)),remaining-1);
+      if(rest)return [tile,...rest];
+    }
+    return null;
   }
-  if(hot.length!==4) return board(rng);
-  hot.forEach((id,i)=>tiles[id].n=i<2?6:8);
+  const hot=pickHot(shuffle([...productive],rng),4);
+  const hotValues=shuffle([6,6,8,8],rng);
+  hot.forEach((id,i)=>tiles[id].n=hotValues[i]);
   const tokens=shuffle([2,3,3,4,4,5,5,9,9,10,10,11,11,12],rng);
   productive.filter(i=>!hot.includes(i)).forEach((id,i)=>tiles[id].n=tokens[i]);
-  const coast=edges.map((e,i)=>({e,i})).filter(({e})=>e.tiles.length===1).sort((a,b)=>{
-    const angle=({e})=>Math.atan2(vertices[e.a].y+vertices[e.b].y-516,vertices[e.a].x+vertices[e.b].x-680);
-    return angle(a)-angle(b);
+  const coast=edges.flatMap((edge,i)=>edge.tiles.length===1?[i]:[]);
+  const circuit=[];
+  let id=coast[0],v=edges[id].a;
+  do {
+    circuit.push(id);
+    const edge=edges[id];
+    v=edge.a===v?edge.b:edge.a;
+    id=vertices[v].edges.find(next=>next!==id&&edges[next].tiles.length===1);
+  }while(id!==coast[0]);
+  const offset=Math.floor(rng()*circuit.length);
+  const ports=shuffle([-1,-1,-1,-1,0,1,2,3,4],rng).map((g,i)=>{
+    const start=Math.floor(i*circuit.length/9),end=Math.floor((i+1)*circuit.length/9);
+    return {g,e:circuit[(offset+start+Math.floor(rng()*(end-start)))%circuit.length]};
   });
-  const ports=shuffle([-1,-1,-1,-1,0,1,2,3,4],rng).map((g,i)=>({g,e:coast[Math.floor(i*coast.length/9)].i}));
   return {tiles,vertices,edges,ports};
 }
 export const defaultRules = {balanced:true,opening:true,friendly:true,pity:true,contracts:true};

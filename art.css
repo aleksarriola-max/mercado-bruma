@@ -117,3 +117,10 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 @keyframes shore-foam{to{stroke-dashoffset:-145}}
 @keyframes ocean-shimmer{from{transform:translate(-19px,-22px);opacity:.28}to{transform:translate(33px,18px);opacity:.85}}
 @media(prefers-reduced-motion:reduce){.coastal-foam,.ocean-shimmer{animation:none}}
+
+.cliff-face{fill:url(#cliff-face);stroke:#1c3030;stroke-opacity:.3;stroke-width:.8;pointer-events:none}
+.camera-tools{display:flex;align-items:center;gap:9px}
+.camera-tools button{padding:4px 8px;font-size:11px;border-color:#7b8a78;background:#213c44;color:#ffdf9f}
+.camera-tools button:hover{background:#3d5552}
+.tile .chip{filter:drop-shadow(0 3px 1px #0a1f26cc)}
+.building .piece-body{filter:drop-shadow(2px 5px 2px #0a1f26cf)}
