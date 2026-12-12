@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Mercado · La costa de Bruma",
+  "short_name": "Mercado",
+  "description": "Un juego de comercio por turnos donde cada orden mueve el mercado.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f1e6",
+  "theme_color": "#222c25",
+  "icons": [
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

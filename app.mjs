@@ -1,0 +1,298 @@
+import {cost,goods,objectives} from './engine.mjs';
+import {localRequest} from './local.mjs';
+import {changes,playMotion} from './motion.mjs';
+const base=new URL('./',import.meta.url);
+const standalone=location.protocol==='file:';
+const localMode=standalone||!!document.querySelector('meta[name="mercado-demo"]')||location.hostname.endsWith('.github.io')||new URL(location.href).searchParams.get('local')==='1';
+const app=document.querySelector('#app');
+const dialog=document.querySelector('#dialog');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const glyph=['♠','✦','❋','▨','◆','¤'];
+const terrain=['#77916a','#d5ab55','#9baa78','#c38063','#849294','#a79a86'];
+const ink=['#374d3a','#765222','#4b6248','#783f32','#3f5357','#66584b'];
+const color=['#db7863','#91bb91','#e0b955','#a6a5df'];
+const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta'};
+const kinds={audit:'Auditoría',roads:'Infraestructura',windfall:'Bonanza',corner:'Acaparamiento',objective:'Objetivo secreto'};
+const ruleLabels={balanced:'Mazo de dados equilibrado',opening:'Sin sietes en las dos primeras rondas',friendly:'Auditor amistoso',pity:'Moneda si tu tirada no te produce',contracts:'Contratos de embarque'};
+const phases={setupPost:'Colocar puesto',setupRoute:'Conectar ruta',roll:'Tirar dados',build:'Comerciar y construir',discard:'Descartar mercancías',audit:'Mover al Auditor',finished:'Partida cerrada'};
+const invite=new URL(location.href).searchParams.get('sala')?.toUpperCase();
+const storage=(localMode?'mercado-local-seat':'mercado-seat')+(invite?'-'+invite:'');
+let session;
+try{session=JSON.parse(localStorage.getItem(storage));}catch{}
+let room,selected='',card='',pending=false,toastTimer;
+function tell(message){
+  $('#toast').textContent=message;clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$('#toast').textContent='',3600);
+}
+async function request(path,body){
+  if(localMode)return localRequest(path,body);
+  const res=await fetch(new URL('api/'+path,base),{method:body?'POST':'GET',headers:{
+    ...(body?{'Content-Type':'application/json'}:{}),...(session?{Authorization:session.token}:{})},body:body?JSON.stringify(body):undefined});
+  const data=await res.json();
+  if(!res.ok)throw Object.assign(Error(data.error),{status:res.status});
+  return data;
+}
+function receive(next){
+  if(room&&next.seq<room.seq)return;
+  if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
+    if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';}
+    const motion=changes(room?.game,next.game);
+    room=next;render();playMotion(motion,next.game);
+  }else room=next;
+}
+async function action(a){
+  if(pending||!session)return;
+  pending=true;
+  try{
+    receive(await request('room/'+session.code+'/action',{...a,key:crypto.randomUUID?.()??Date.now()+'-'+Math.random()}));
+    return true;
+  }catch(e){tell(e.message);return false;}
+  finally{pending=false;}
+}
+function modal(title,markup){
+  dialog.innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="quiet" data-local="close" aria-label="Cerrar">×</button></div>'+markup;
+  if(!dialog.open)dialog.showModal();
+}
+function home(){
+  return `<section class="landing"><div class="intro"><div class="eyebrow">MESA DE COMERCIO</div>
+  <h1>El mapa produce.<br><em>El mercado responde.</em></h1>
+  <p>Funda puestos, abre rutas y aprovecha los precios para ganar influencia. Cada compra y cada venta mueven el mercado.</p>
+  <form id="entry">
+  <label>Tu nombre<input name="name" maxlength="22" placeholder="Invitado" autocomplete="nickname"></label>
+  <details class="room-options"><summary>Configurar mesa</summary><label>Plazas<select name="size"><option value="4">4 colonias</option><option value="3">3 colonias</option></select></label><div class="rules-options">${Object.entries(ruleLabels).map(([key,label])=>`<label><input name="${key}" type="checkbox" checked> ${label}</label>`).join('')}</div></details>
+  <div class="entry-buttons"><button name="mode" value="solo" class="primary">${localMode?'Jugar en este dispositivo':'Jugar con bots'} <span>↗</span></button>${localMode?'':'<button name="mode" value="host">Crear sala privada</button>'}</div>
+  <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
+  </form></div><div class="cover"><div class="cover-top"><span>CARTA COMERCIAL</span><span>MAR DE BRUMA</span></div><svg viewBox="0 0 620 480" aria-hidden="true"><defs><pattern id="sea" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 12h23M12 0v23" stroke="#d7e3d0" opacity=".09"/></pattern></defs><rect width="620" height="480" fill="url(#sea)"/><g transform="translate(310 240)">${[[-1,-2],[0,-2],[1,-2],[-1,-1],[0,-1],[1,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-2,1],[-1,1],[0,1],[1,1],[-1,2],[0,2]].map(([q,r],i)=>'<g transform="translate('+((q+r/2)*83.14)+' '+(r*72)+')"><path d="M0 -46 40 -23 40 23 0 46 -40 23 -40 -23Z" fill="'+terrain[i%6]+'" stroke="#263d38" stroke-width="3"/><text class="cover-icon" text-anchor="middle" dy="12" fill="'+ink[i%6]+'">'+(glyph[i%6]??'')+'</text></g>').join('')}</g><path d="M160 322 240 276 283 301 325 277 325 230 368 206 411 229" fill="none" stroke="#f8ddb1" stroke-width="3" stroke-dasharray="5 8"/><circle cx="160" cy="322" r="7" fill="#f8ddb1"/><circle cx="411" cy="229" r="7" fill="#f8ddb1"/></svg><div class="cover-bottom">✧ <span>De colonia a potencia comercial</span></div></div></section>`;
+}
+function lobby(){
+  return `<section class="lobby"><div class="eyebrow">SALA PRIVADA</div><h1>${room.code}</h1><p>Comparte el enlace con tus amigos. Los bots ocuparán los asientos libres.</p>
+  <p class="lobby-rules">${Object.entries(room.rules).filter(([,enabled])=>enabled).map(([key])=>ruleLabels[key]).join(" · ")||"Reglas clásicas de producción"}</p>
+  <ul>${Array.from({length:room.size},(_,i)=>`<li style="--seat:${color[i]}"><i></i>${esc(room.seats[i]?.name??'Asiento libre')}${i===0?' <small>Anfitrión</small>':''}</li>`).join('')}</ul>
+  <button class="primary" data-local="invite">Copiar enlace</button> ${room.me===0?'<button data-act="start">Abrir mesa</button>':'<p>Esperando al anfitrión…</p>'}</section>`;
+}
+function map(g){
+  const type=g.phase==='setupPost'?'post':g.phase==='setupRoute'?'route':selected;
+  const targets=g.phase==='audit'||card==='audit';
+  const xy=v=>g.map.vertices[v].x+','+g.map.vertices[v].y;
+  const line=(e,style,extra='')=>`<line x1="${g.map.vertices[e.a].x}" y1="${g.map.vertices[e.a].y}" x2="${g.map.vertices[e.b].x}" y2="${g.map.vertices[e.b].y}" class="${style}" ${extra}/>`;
+  const focus='tabindex="0" role="button"';
+  const tiles=g.map.tiles.map((t,i)=>{
+    const j=t.g<0?5:t.g;
+    const trigger=targets&&i!==g.auditor;
+    return `<g class="tile ${trigger?'target':''}" data-region="${i}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${goods[t.g]??'Tierras yermas'} ${t.n||''}"`:''}><polygon points="${t.vs.map(xy).join(' ')}" fill="${terrain[j]}"/><polygon class="tile-inset" points="${t.vs.map(v=>{const w=g.map.vertices[v];return [t.x+.86*(w.x-t.x),t.y+.86*(w.y-t.y)].join(',');}).join(' ')}"/><text class="terrain-icon" x="${t.x}" y="${t.y-1}" fill="${ink[j]}">${j===5?'≋':glyph[j]}</text>
+    ${t.n?`<circle cx="${t.x}" cy="${t.y+23}" r="15" class="chip"/><text x="${t.x}" y="${t.y+26}" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text x="${t.x}" y="${t.y+33}" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text>`:''}
+    ${g.auditor===i?`<g transform="translate(${t.x+25} ${t.y-22})" class="auditor-piece"><circle r="12" fill="#243831"/><text y="4" class="auditor">A</text></g>`:''}</g>`;
+  }).join('');
+  const ports=g.map.ports.map(({g:j,e:id})=>{
+    const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+    const px=x+(x-t.x)*.55,py=y+(y-t.y)*.55;
+    return `<g data-port="${id}"><title>${j<0?'Puerto general':'Puerto de '+goods[j]}</title><path d="M${x} ${y}L${px} ${py}" stroke="#a7b8a4" stroke-width="2"/><circle cx="${px}" cy="${py}" r="10" fill="#283e39" stroke="#a7b8a4"/><text x="${px}" y="${py+4}" class="port">${j<0?'⚓':glyph[j]}</text></g>`;
+  }).join('');
+  const roads=Object.entries(g.routes).map(([id,p])=>line(g.map.edges[id],'route',`style="--seat:${color[p]}" data-route-id="${id}"`)).join('');
+  const buildings=Object.entries(g.buildings).map(([id,b])=>{
+    const {x,y}=g.map.vertices[id];
+    return `<g transform="translate(${x} ${y})" class="building" data-building-id="${id}" style="--seat:${color[b.p]}"><title>${esc(g.players[b.p].name)} · ${b.level===2?'Bolsa':'Puesto'}</title><path d="${b.level===2?'M-11 7V-4L0-12 11-4V7Z M-4 7V0H4V7':'M-8 7V-2L0-9 8-2V7Z'}"/></g>`;
+  }).join('');
+  const moves=(g.moves[type]??[]).map(id=>{
+    if(type==='route'){
+      const e=g.map.edges[id];
+      return line(e,'candidate cand-route',`data-place="${id}" data-type="route" ${focus} aria-label="Construir ruta ${id+1}"`);
+    }
+    const {x,y}=g.map.vertices[id];
+    return `<circle class="candidate cand-vertex" cx="${x}" cy="${y}" r="8" data-place="${id}" data-crossing="${id}" data-type="${type}" ${focus} aria-label="Construir ${labels[type]} ${id+1}"/>`;
+  }).join('');
+  return `<svg class="map" viewBox="26 14 612 490" aria-label="Tablero de Mercado"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 10h20M10 0v20" stroke="#f5edd8" opacity=".07"/></pattern></defs><rect x="-500" y="-500" width="1500" height="1500" fill="url(#grid)"/><path class="waves" d="M81 135q9-7 18 0t18 0m-20 12q9-7 18 0t18 0M540 366q9-7 18 0t18 0m-26 12q9-7 18 0t18 0M142 413q9-7 18 0t18 0m-26 12q9-7 18 0t18 0"/><text x="575" y="69" class="compass">✧</text><text x="575" y="40" class="port">N</text>${tiles}${ports}${roads}${buildings}${moves}</svg>`;
+}
+function spark(history){
+  return `<svg class="spark" viewBox="0 0 52 24" aria-hidden="true"><path d="M0 20H52" stroke="#d9d3c2"/><polyline points="${history.length===1?'0,16 52,16':history.map((n,i)=>[i*52/(history.length-1),24-n*3.5].join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+}
+function priceMove(history){
+  const difference=history.at(-1)-(history.at(-2)??history.at(-1));
+  if(!difference)return '';
+  return ` <span class="move ${difference>0?'rising':'falling'}" aria-label="${difference>0?'Subió':'Bajó'} ${Math.abs(difference)}">${difference>0?'↑':'↓'}</span>`;
+}
+const bundleText=b=>b.map((n,i)=>n?`${n} ${goods[i]??'monedas'}`:'').filter(Boolean).join(' + ');
+const dicePips=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
+function die(n){
+  return `<span class="die" role="img" aria-label="Dado: ${n}">${dicePips[n].map(cell=>`<i style="grid-area:${Math.ceil(cell/3)}/${(cell-1)%3+1}"></i>`).join('')}</span>`;
+}
+function game(g){
+  const me=room.me,p=g.players[me],active=g.active===me,build=active&&g.phase==='build';
+  const owner=g.players[g.active];
+  const message=g.winner!==null?`${g.players[g.winner].name} ganó con ${g.players[g.winner].points} de influencia.${g.goals?.length?' Reveló '+g.goals.join(' y ')+'.':''}`:g.phase==='discard'&&g.discard[me]?`Descarta ${g.discard[me]} mercancías.`:!active?`Turno de ${owner.name}`:({
+    setupPost:'Selecciona un cruce para fundar tu puesto.',
+    setupRoute:'Selecciona un tramo junto a tu puesto.',
+    roll:'Tira los dados para iniciar la producción.',
+    build:card==='audit'?'Selecciona una región para auditar.':selected?'Selecciona una ubicación en el mapa.':'Comercia, construye o cede el turno.',
+    audit:'Selecciona una región para mover al Auditor.',
+    discard:'Esperando los descartes.'
+  }[g.phase]);
+  const incoming=g.offers.filter(o=>o.to===me);
+  const outgoing=g.offers.filter(o=>o.from===me);
+  return `<div class="table">
+  <div class="table-heading"><div><div class="eyebrow">${localMode?'MESA LOCAL':'MESA '+room.code}</div><h1>La costa de Bruma</h1></div><div class="round"><span>RONDA</span><b>${String(g.round).padStart(2,'0')}</b></div></div>
+  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${color[i]}"><i></i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías · ${p.coins} ¤${p.bot?' · Bot':''}</span></div><strong title="Influencia">${p.points}<small>/10</small></strong></div>`).join('')}</div>
+  ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="new-game">Nueva partida</button></section>`:''}
+  <div class="columns"><section class="board-pane"><div class="board-top"><span>${phases[g.phase]}</span><span id="clock"></span></div>${map(g)}<div id="map-tip" class="map-tip" hidden></div><div class="board-bottom"><span>${esc(message)}</span><div class="actions">${g.lastDice.map(n=>die(n)).join('')}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div></section>
+  <aside class="side"><section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} ¤ por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div></section>
+  <section class="panel hand"><div class="panel-head"><h2>Tu almacén</h2><span>${p.coins} ¤</span></div><div class="inventory">${p.hand.slice(0,5).map((n,i)=>`<div title="${goods[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><b>${n}</b></div>`).join('')}</div><div class="build">${Object.entries(cost).map(([k,c])=>`<button title="${bundleText(c)}" class="${selected===k?'selected':''}" data-${k==='card'?'act':'pick'}="${k}" ${!build||(k==='card'?!g.deckCount:!g.moves[k].length)||(!(k==='route'&&g.free)&&!c.every((x,i)=>p.hand[i]>=x))?'disabled':''}><span>${labels[k]}</span><small class="ingredients" aria-label="${bundleText(c)}">${k==='route'&&g.free?'Gratis':c.map((n,i)=>n?`<span style="--good:${terrain[i]}">${glyph[i]}${n>1?n:''}</span>`:'').join('')}</small></button>`).join('')}</div><div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
+  ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Entrega la carga desde un puerto general o del producto principal. Cada envío paga 2 ¤ y 1 de influencia. Los contratos se renuevan cada ronda.</p><div class="freight-list">${g.freight.map((o,i)=>`<article><span class="good" style="--good:${terrain[o.g]}">${glyph[o.g]}</span><div><b>${goods[o.g]}</b><small>${bundleText(o.cargo)}</small></div>${o.owner===null?`<button data-act="ship" data-at="${i}" ${g.shipments[i]?'':'disabled'}>Embarcar</button>`:`<span class="delivered">Enviado por ${esc(g.players[o.owner].name)}</span>`}</article>`).join('')}</div></section>`:''}
+  ${incoming.length?`<section class="panel offers"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
+  ${outgoing.length?`<section class="panel offers"><h2>Ofertas enviadas</h2>${outgoing.map(o=>`<div>Para <b>${esc(g.players[o.to].name)}</b> · ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="cancel" data-offer="${o.id}">Retirar</button></div>`).join('')}</section>`:''}
+  <section class="below"><div><h2>Distinciones</h2><p>Red comercial · ${p.network} de ${Math.max(5,...g.players.map(o=>o.network))} tramos <b>${g.awards.network===null?'Sin titular':esc(g.players[g.awards.network].name)}</b></p><p>Dominio del mercado · ${p.volume} de ${Math.max(15,...g.players.map(o=>o.volume))} unidades <b>${g.awards.market===null?'Sin titular':esc(g.players[g.awards.market].name)}</b></p></div><div><h2>Registro de mesa</h2>${g.log.slice(-4).reverse().map(n=>'<p>'+esc(n)+'</p>').join('')}</div></section>
+  </div>`;
+}
+function clock(){
+  const el=$('#clock');
+  if(el)el.textContent=localMode?'':room.game.phase==='finished'?'':Math.max(0,Math.ceil((room.deadline-Date.now())/1000))+' s';
+}
+function render(){
+  $('#share').hidden=!room||localMode;$('#leave').hidden=!session;
+  const focused=document.activeElement;
+  const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
+  app.innerHTML=room?.game?game(room.game):room?lobby():home();
+  if(selector)app.querySelector(selector)?.focus();
+  clock();
+}
+const inputBundle=(prefix,values=[])=>[...goods,'Monedas'].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
+const selectGoods=(name)=>`<select name="${name}">${goods.map((g,i)=>`<option value="${i}">${g}</option>`).join('')}</select>`;
+const getBundle=(data,prefix)=>glyph.map((_,i)=>Number(data.get(prefix+i)));
+function openOffer(original){
+  const g=room.game;
+  const targets=g.players.flatMap((p,i)=>i!==room.me&&(g.active===room.me||i===g.active)?[`<option value="${i}" ${original?.from===i?'selected':''}>${esc(p.name)}</option>`]:[]);
+  modal('Negociar',`<form id="offer-form">${original?'<input type="hidden" name="counter" value="'+original.id+'">':''}<label>Enviar a<select name="target">${targets.join('')}</select></label><div class="trade-fields"><fieldset><legend>Ofreces</legend>${inputBundle('give',original?.get)}</fieldset><fieldset><legend>Pides</legend>${inputBundle('get',original?.give)}</fieldset></div><button class="primary">Enviar oferta</button></form>`);
+}
+async function share(){
+  const url=new URL(base);url.searchParams.set('sala',room.code);
+  try{await navigator.clipboard.writeText(url.href);tell('Enlace copiado.');}
+  catch{modal('Invitar a la mesa',`<label>Enlace de invitación<input readonly value="${esc(url.href)}" onclick="this.select()"></label>`);}
+}
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(pending)return;
+  const f=e.target,d=new FormData(f);
+  if(f.id==='entry'){
+    pending=true;
+    const mode=e.submitter?.value??'solo';
+    try{
+      const data=await request(mode==='join'?'join':'create',{name:d.get('name'),code:d.get('code').trim(),solo:mode==='solo',size:Number(d.get('size')),settings:Object.fromEntries(Object.keys(ruleLabels).map(key=>[key,d.has(key)]))});
+      session={code:data.room.code,token:data.token};
+      localStorage.setItem(storage,JSON.stringify(session));
+      if(!localMode)localStorage.setItem('mercado-seat-'+session.code,JSON.stringify(session));
+      receive(data.room);
+    }catch(error){tell(error.message);}finally{pending=false;}
+    return;
+  }
+  let a;
+  if(f.id==='offer-form')a={type:'offer',to:Number(d.get('target')),give:getBundle(d,'give'),get:getBundle(d,'get'),counter:d.get('counter')??undefined};
+  if(f.id==='discard-form')a={type:'discard',bundle:getBundle(d,'item')};
+  if(f.id==='card-form')a=d.has('second')?{type:'play',kind:'windfall',goods:[Number(d.get('first')),Number(d.get('second'))]}:{type:'play',kind:'corner',g:Number(d.get('first'))};
+  if(a&&await action(a))dialog.close();
+});
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('button,[data-place],[data-tile]');
+  if(!el||el.disabled)return;
+  const d=el.dataset;
+  if(el.id==='help')return modal('Cómo jugar',`<ol class="rules"><li>Coloca dos puestos con sus rutas. El segundo puesto te da una mercancía por cada región productiva que toca.</li><li>Tira los dados. Las regiones con ese número pagan a todos los puestos vecinos. Con la moneda de compensación activada, cobras una moneda si tu tirada no produce para ti.</li><li>Compra, vende o negocia. Cada compra sube el precio de esa mercancía y cada venta lo baja. Los puertos mejoran tu cotización. En cada ronda puedes comprar o vender cada mercancía. La dirección se reinicia al cambiar de ronda.</li><li>Construye rutas, puestos y bolsas. Un puesto vale 1 de influencia y una bolsa vale 2. Las dos distinciones valen 2 cada una.</li><li>Al salir 7, quien tenga al menos ocho mercancías descarta la mitad. El Auditor bloquea la producción de una región.</li><li>Gana al llegar a 10 de influencia en tu turno.</li></ol>`);
+  if(el.id==='share'||d.local==='invite')return share();
+  if(el.id==='leave'||d.local==='new-game'){
+    localStorage.removeItem(storage);if(!localMode)localStorage.removeItem('mercado-seat-'+session.code);
+    session=null;room=null;selected='';card='';render();return;
+  }
+  if(d.local==='close'){dialog.close();return;}
+  const g=room?.game;
+  if(d.act){
+    const a={type:d.act};
+    if(d.g!==undefined)a.g=Number(d.g);
+    if(d.at!==undefined)a.at=Number(d.at);
+    if(d.offer)a.id=d.offer;
+    return action(a);
+  }
+  if(!g)return;
+  if(d.pick){selected=selected===d.pick?'':d.pick;card='';return render();}
+  if(d.place!==undefined)return action({type:d.type,at:Number(d.place)});
+  if(d.tile!==undefined){
+    const t=Number(d.tile),target=g.targets[t];
+    const choose=async victim=>{
+      if(await action(card==='audit'?{type:'play',kind:'audit',t,victim}:{type:'move',t,victim})){
+        card='';render();dialog.close();
+      }
+    };
+    if(target.length<2)return choose(target[0]);
+    modal('¿A quién auditar?',target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' '));
+    dialog.querySelectorAll('[data-victim]').forEach(b=>b.onclick=()=>choose(Number(b.dataset.victim)));
+  }
+  if(d.local==='offer'||d.local==='counter')return openOffer(g.offers.find(o=>o.id===d.offer));
+  if(d.local==='discard'){
+    const fields=inputBundle('item').replace(/<label>Monedas.*?<\/label>/,'');
+    return modal('Descartar '+g.discard[room.me],`<form id="discard-form"><div class="trade-fields">${fields}</div><button class="primary">Confirmar</button></form>`);
+  }
+  if(d.local==='cards'){
+    const cards=g.players[room.me].cards;
+    return modal('Cartas de influencia',cards.length?cards.map(c=>{const goal=c.kind.startsWith('objective')?objectives[Number(c.kind.slice('objective'.length))]:null;return `<div class="card-row"><b>${goal?.[0]??kinds[c.kind]}</b>${goal?`<small>${goal[1]} Se revela si completa tu victoria.</small>`:`<button data-card="${c.kind}" ${g.used||c.turn>=g.turn||g.active!==room.me||g.phase!=='build'?'disabled':''}>Jugar</button>`}</div>`;}).join(''):'<p>Todavía no tienes cartas.</p>');
+  }
+  if(d.card){
+    if(d.card==='roads'){if(await action({type:'play',kind:d.card}))dialog.close();return;}
+    if(d.card==='audit'){dialog.close();selected='';card='audit';return render();}
+    return modal(kinds[d.card],`<form id="card-form"><label>Mercancía ${selectGoods('first')}</label>${d.card==='windfall'?`<label>Segunda mercancía ${selectGoods('second')}</label>`:''}<button class="primary">Jugar carta</button></form>`);
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(['Enter',' '].includes(e.key)&&e.target.matches('[data-place],[data-tile]')){
+    e.preventDefault();
+    e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  }
+});
+function describeMap(target){
+  const tip=$('#map-tip'),g=room?.game;
+  if(!tip||!g)return;
+  const node=target?.closest?.('[data-crossing],[data-region],[data-port]');
+  if(!node){tip.hidden=true;return;}
+  const {region,crossing,port}=node.dataset;
+  const tileName=t=>t.n?`${goods[t.g]} · ${t.n} · ${6-Math.abs(t.n-7)} puntos de probabilidad`:'Tierras yermas';
+  if(crossing!==undefined){
+    const v=g.map.vertices[Number(crossing)];
+    const tiles=v.tiles.map(i=>tileName(g.map.tiles[i]));
+    const access=g.map.ports.find(o=>[g.map.edges[o.e].a,g.map.edges[o.e].b].includes(Number(crossing)));
+    tip.textContent=tiles.join('  |  ')+(access?'  |  Puerto '+(access.g<0?'general':'de '+goods[access.g]):'');
+  }else if(region!==undefined){
+    tip.textContent=tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'');
+  }else {
+    const entry=g.map.ports.find(o=>o.e===Number(port));
+    tip.textContent=entry.g<0?'Puerto general · mejora 1 ¤ en cada mercancía':`Puerto de ${goods[entry.g]} · mejora 2 ¤ en esa mercancía`;
+  }
+  tip.hidden=false;
+}
+app.addEventListener('pointerover',e=>describeMap(e.target));
+app.addEventListener('pointerleave',()=>describeMap(null));
+app.addEventListener('focusin',e=>describeMap(e.target));
+app.addEventListener('focusout',e=>describeMap(e.relatedTarget));
+async function poll(){
+  const current=session;
+  if(!current||pending)return;
+  try{
+    const next=await request('room/'+current.code);
+    if(session===current)receive(next);
+  }catch(e){
+    if(e.status===401&&session===current){
+      localStorage.removeItem(storage);session=null;room=null;render();tell(e.message);
+    }
+  }
+}
+let installPrompt;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+  $('#install').hidden=false;
+});
+$('#install').addEventListener('click',async ()=>{
+  if(!installPrompt)return;
+  await installPrompt.prompt();
+  installPrompt=null;
+  $('#install').hidden=true;
+});
+if(standalone)$('.brand').href=location.href;
+else if(localMode)$('.brand').href=new URL('?local=1',base);
+if(!standalone&&'serviceWorker' in navigator)navigator.serviceWorker.register(new URL('sw.js',base)).catch(()=>{});
+render();poll();setInterval(poll,localMode?250:750);setInterval(clock,250);
