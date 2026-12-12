@@ -10,7 +10,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph=['♠','✦','❋','▨','◆','¤'];
 const terrain=['#77916a','#d5ab55','#9baa78','#c38063','#849294','#a79a86'];
-const ink=['#374d3a','#765222','#4b6248','#783f32','#3f5357','#66584b'];
+const atlas=new URL('art/terrain.jpg',base).href;
+const landHex='47.63,-27.5 47.63,27.5 0,55 -47.63,27.5 -47.63,-27.5 0,-55';
 const color=['#db7863','#91bb91','#e0b955','#a6a5df'];
 const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta'};
 const kinds={audit:'Auditoría',roads:'Infraestructura',windfall:'Bonanza',corner:'Acaparamiento',objective:'Objetivo secreto'};
@@ -63,7 +64,7 @@ function home(){
   <details class="room-options"><summary>Configurar mesa</summary><label>Plazas<select name="size"><option value="4">4 colonias</option><option value="3">3 colonias</option></select></label><div class="rules-options">${Object.entries(ruleLabels).map(([key,label])=>`<label><input name="${key}" type="checkbox" checked> ${label}</label>`).join('')}</div></details>
   <div class="entry-buttons"><button name="mode" value="solo" class="primary">${localMode?'Jugar en este dispositivo':'Jugar con bots'} <span>↗</span></button>${localMode?'':'<button name="mode" value="host">Crear sala privada</button>'}</div>
   <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
-  </form></div><div class="cover"><div class="cover-top"><span>CARTA COMERCIAL</span><span>MAR DE BRUMA</span></div><svg viewBox="0 0 620 480" aria-hidden="true"><defs><pattern id="sea" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 12h23M12 0v23" stroke="#d7e3d0" opacity=".09"/></pattern></defs><rect width="620" height="480" fill="url(#sea)"/><g transform="translate(310 240)">${[[-1,-2],[0,-2],[1,-2],[-1,-1],[0,-1],[1,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-2,1],[-1,1],[0,1],[1,1],[-1,2],[0,2]].map(([q,r],i)=>'<g transform="translate('+((q+r/2)*83.14)+' '+(r*72)+')"><path d="M0 -46 40 -23 40 23 0 46 -40 23 -40 -23Z" fill="'+terrain[i%6]+'" stroke="#263d38" stroke-width="3"/><text class="cover-icon" text-anchor="middle" dy="12" fill="'+ink[i%6]+'">'+(glyph[i%6]??'')+'</text></g>').join('')}</g><path d="M160 322 240 276 283 301 325 277 325 230 368 206 411 229" fill="none" stroke="#f8ddb1" stroke-width="3" stroke-dasharray="5 8"/><circle cx="160" cy="322" r="7" fill="#f8ddb1"/><circle cx="411" cy="229" r="7" fill="#f8ddb1"/></svg><div class="cover-bottom">✧ <span>De colonia a potencia comercial</span></div></div></section>`;
+  </form></div><div class="cover" aria-hidden="true"><div class="cover-light"></div><div class="harbor-caption"><i></i> La costa de Bruma</div></div></section>`;
 }
 function lobby(){
   return `<section class="lobby"><div class="eyebrow">SALA PRIVADA</div><h1>${room.code}</h1><p>Comparte el enlace con tus amigos. Los bots ocuparán los asientos libres.</p>
@@ -74,15 +75,22 @@ function lobby(){
 function map(g){
   const type=g.phase==='setupPost'?'post':g.phase==='setupRoute'?'route':selected;
   const targets=g.phase==='audit'||card==='audit';
-  const xy=v=>g.map.vertices[v].x+','+g.map.vertices[v].y;
   const line=(e,style,extra='')=>`<line x1="${g.map.vertices[e.a].x}" y1="${g.map.vertices[e.a].y}" x2="${g.map.vertices[e.b].x}" y2="${g.map.vertices[e.b].y}" class="${style}" ${extra}/>`;
   const focus='tabindex="0" role="button"';
   const tiles=g.map.tiles.map((t,i)=>{
     const j=t.g<0?5:t.g;
     const trigger=targets&&i!==g.auditor;
-    return `<g class="tile ${trigger?'target':''}" data-region="${i}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${goods[t.g]??'Tierras yermas'} ${t.n||''}"`:''}><polygon points="${t.vs.map(xy).join(' ')}" fill="${terrain[j]}"/><polygon class="tile-inset" points="${t.vs.map(v=>{const w=g.map.vertices[v];return [t.x+.86*(w.x-t.x),t.y+.86*(w.y-t.y)].join(',');}).join(' ')}"/><text class="terrain-icon" x="${t.x}" y="${t.y-1}" fill="${ink[j]}">${j===5?'≋':glyph[j]}</text>
-    ${t.n?`<circle cx="${t.x}" cy="${t.y+23}" r="15" class="chip"/><text x="${t.x}" y="${t.y+26}" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text x="${t.x}" y="${t.y+33}" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text>`:''}
-    ${g.auditor===i?`<g transform="translate(${t.x+25} ${t.y-22})" class="auditor-piece"><circle r="12" fill="#243831"/><text y="4" class="auditor">A</text></g>`:''}</g>`;
+    const column=j%3,row=Math.floor(j/3);
+    return `<g class="tile ${trigger?'target':''}" transform="translate(${t.x} ${t.y})" data-region="${i}" data-gather="${t.vs.some(v=>g.buildings[v]?.p===room.me)&&t.g>=0?t.g:''}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${goods[t.g]??'Tierras yermas'} ${t.n||''}"`:''}>
+    <polygon points="${landHex}" fill="${terrain[j]}"/>
+    <g clip-path="url(#hex-clip)" class="terrain-art">
+      <svg x="-49" y="-56" width="98" height="112" viewBox="${column*100+5} ${row*100+5} 90 90" preserveAspectRatio="none" overflow="hidden"><image href="${atlas}" x="0" y="0" width="300" height="200" preserveAspectRatio="none"/></svg>
+      <rect x="-49" y="-56" width="98" height="112" fill="url(#terrain-light)"/>
+    </g>
+    <polygon class="terrain-rim" points="${landHex}"/>
+    <text x="0" y="-28" class="tile-crest">${j===5?'≈':glyph[j]}</text>
+    ${t.n?`<circle cy="22" r="15" class="chip"/><text y="25" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="32" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text>`:''}
+    ${g.auditor===i?`<g transform="translate(21 -19)" class="auditor-piece"><circle r="12" fill="#381f37"/><text y="4" class="auditor">A</text></g>`:''}</g>`;
   }).join('');
   const ports=g.map.ports.map(({g:j,e:id})=>{
     const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
@@ -92,17 +100,37 @@ function map(g){
   const roads=Object.entries(g.routes).map(([id,p])=>line(g.map.edges[id],'route',`style="--seat:${color[p]}" data-route-id="${id}"`)).join('');
   const buildings=Object.entries(g.buildings).map(([id,b])=>{
     const {x,y}=g.map.vertices[id];
-    return `<g transform="translate(${x} ${y})" class="building" data-building-id="${id}" style="--seat:${color[b.p]}"><title>${esc(g.players[b.p].name)} · ${b.level===2?'Bolsa':'Puesto'}</title><path d="${b.level===2?'M-11 7V-4L0-12 11-4V7Z M-4 7V0H4V7':'M-8 7V-2L0-9 8-2V7Z'}"/></g>`;
+    const tall=b.level===2;
+    return `<g transform="translate(${x} ${y})" class="building" data-building-id="${id}" style="--seat:${color[b.p]}"><title>${esc(g.players[b.p].name)} · ${tall?'Bolsa':'Puesto'}</title>
+      <ellipse class="piece-shadow" cx="1" cy="6" rx="13" ry="5"/>
+      <g class="piece-body"><path class="piece-wall" d="${tall?'M-10 6V-7L0-11 11-6V5L1 11Z':'M-8 5V-4L0-8 8-4V4L0 9Z'}"/>
+      <path class="piece-side" d="${tall?'M1 11V-2L11-6V5Z':'M0 9V0L8-4V4Z'}"/>
+      <path class="piece-roof" d="${tall?'M-13-6 0-16 13-7 1 0Z':'M-10-4 0-12 10-4 0 1Z'}"/>
+      <path class="piece-door" d="M-5 5v-5l3 1v6Z"/>${tall?'<path class="piece-spire" d="M0-15v-8l7 2-7 2"/>':''}</g></g>`;
   }).join('');
   const moves=(g.moves[type]??[]).map(id=>{
     if(type==='route'){
       const e=g.map.edges[id];
-      return line(e,'candidate cand-route',`data-place="${id}" data-type="route" ${focus} aria-label="Construir ruta ${id+1}"`);
+      const a=g.map.vertices[e.a],b=g.map.vertices[e.b];
+      return `<g class="candidate-route" data-place="${id}" data-type="route" ${focus} aria-label="Construir ruta ${id+1}">${line(e,'candidate cand-route')}<circle cx="${(a.x+b.x)/2}" cy="${(a.y+b.y)/2}" r="13" class="route-touch"/></g>`;
     }
     const {x,y}=g.map.vertices[id];
     return `<circle class="candidate cand-vertex" cx="${x}" cy="${y}" r="8" data-place="${id}" data-crossing="${id}" data-type="${type}" ${focus} aria-label="Construir ${labels[type]} ${id+1}"/>`;
   }).join('');
-  return `<svg class="map" viewBox="26 14 612 490" aria-label="Tablero de Mercado"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 10h20M10 0v20" stroke="#f5edd8" opacity=".07"/></pattern></defs><rect x="-500" y="-500" width="1500" height="1500" fill="url(#grid)"/><path class="waves" d="M81 135q9-7 18 0t18 0m-20 12q9-7 18 0t18 0M540 366q9-7 18 0t18 0m-26 12q9-7 18 0t18 0M142 413q9-7 18 0t18 0m-26 12q9-7 18 0t18 0"/><text x="575" y="69" class="compass">✧</text><text x="575" y="40" class="port">N</text>${tiles}${ports}${roads}${buildings}${moves}</svg>`;
+  return `<svg class="map" viewBox="26 14 612 490" aria-label="Tablero de Mercado" style="--elapsed:-${(performance.now()/1000).toFixed(2)}s">
+  <defs>
+    <clipPath id="hex-clip"><polygon points="${landHex}"/></clipPath>
+    <linearGradient id="terrain-light" x2="0" y2="1"><stop stop-color="#ffe2a4" stop-opacity=".2"/><stop offset=".55" stop-color="#081e26" stop-opacity="0"/><stop offset="1" stop-color="#071e26" stop-opacity=".48"/></linearGradient>
+    <radialGradient id="deep-water"><stop stop-color="#265961"/><stop offset=".62" stop-color="#173a48"/><stop offset="1" stop-color="#102834"/></radialGradient>
+    <pattern id="currents" width="72" height="42" patternUnits="userSpaceOnUse"><path d="M0 12q9-5 18 0t18 0m14 20q7-4 14 0t14 0" fill="none" stroke="#9abdc0" opacity=".32"/></pattern>
+    <g id="boat"><path class="wake" d="M-4 1q-8 3-20 0m16 4q-7 3-15 2"/><path d="M-9 1 10 1 6 5H-5Z" fill="#bb8a58"/><path d="M-1 1v-10l8 10Zm-2 0v-8l-6 8Z" fill="#f5dbaa"/></g>
+  </defs>
+  <rect x="-10" y="-10" width="700" height="550" fill="url(#deep-water)"/>
+  <rect class="sea-current" x="-100" y="-50" width="850" height="640" fill="url(#currents)"/>
+  <g opacity=".68"><text x="574" y="64" class="compass">✧</text><text x="574" y="35" class="port">N</text></g>
+  <use href="#boat" class="sailing sail-north" x="78" y="149"/><use href="#boat" class="sailing sail-south" x="527" y="398"/>
+  ${tiles}${ports}${roads}${buildings}${moves}</svg>`;
+
 }
 function spark(history){
   return `<svg class="spark" viewBox="0 0 52 24" aria-hidden="true"><path d="M0 20H52" stroke="#d9d3c2"/><polyline points="${history.length===1?'0,16 52,16':history.map((n,i)=>[i*52/(history.length-1),24-n*3.5].join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
@@ -135,8 +163,8 @@ function game(g){
   <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${color[i]}"><i></i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías · ${p.coins} ¤${p.bot?' · Bot':''}</span></div><strong title="Influencia">${p.points}<small>/10</small></strong></div>`).join('')}</div>
   ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="new-game">Nueva partida</button></section>`:''}
   <div class="columns"><section class="board-pane"><div class="board-top"><span>${phases[g.phase]}</span><span id="clock"></span></div>${map(g)}<div id="map-tip" class="map-tip" hidden></div><div class="board-bottom"><span>${esc(message)}</span><div class="actions">${g.lastDice.map(n=>die(n)).join('')}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div></section>
-  <aside class="side"><section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} ¤ por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div></section>
-  <section class="panel hand"><div class="panel-head"><h2>Tu almacén</h2><span>${p.coins} ¤</span></div><div class="inventory">${p.hand.slice(0,5).map((n,i)=>`<div title="${goods[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><b>${n}</b></div>`).join('')}</div><div class="build">${Object.entries(cost).map(([k,c])=>`<button title="${bundleText(c)}" class="${selected===k?'selected':''}" data-${k==='card'?'act':'pick'}="${k}" ${!build||(k==='card'?!g.deckCount:!g.moves[k].length)||(!(k==='route'&&g.free)&&!c.every((x,i)=>p.hand[i]>=x))?'disabled':''}><span>${labels[k]}</span><small class="ingredients" aria-label="${bundleText(c)}">${k==='route'&&g.free?'Gratis':c.map((n,i)=>n?`<span style="--good:${terrain[i]}">${glyph[i]}${n>1?n:''}</span>`:'').join('')}</small></button>`).join('')}</div><div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
+  <aside class="side"><section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} ¤ por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div></section>
+  <section class="panel hand"><div class="panel-head"><h2>Tu almacén</h2><span>${p.coins} ¤</span></div><div class="inventory" data-inventory>${p.hand.slice(0,5).map((n,i)=>`<div data-cargo="${i}" title="${goods[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><b>${n}</b></div>`).join('')}</div><div class="build">${Object.entries(cost).map(([k,c])=>`<button title="${bundleText(c)}" class="${selected===k?'selected':''}" data-${k==='card'?'act':'pick'}="${k}" ${!build||(k==='card'?!g.deckCount:!g.moves[k].length)||(!(k==='route'&&g.free)&&!c.every((x,i)=>p.hand[i]>=x))?'disabled':''}><span>${labels[k]}</span><small class="ingredients" aria-label="${bundleText(c)}">${k==='route'&&g.free?'Gratis':c.map((n,i)=>n?`<span style="--good:${terrain[i]}">${glyph[i]}${n>1?n:''}</span>`:'').join('')}</small></button>`).join('')}</div><div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
   ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Entrega la carga desde un puerto general o del producto principal. Cada envío paga 2 ¤ y 1 de influencia. Los contratos se renuevan cada ronda.</p><div class="freight-list">${g.freight.map((o,i)=>`<article><span class="good" style="--good:${terrain[o.g]}">${glyph[o.g]}</span><div><b>${goods[o.g]}</b><small>${bundleText(o.cargo)}</small></div>${o.owner===null?`<button data-act="ship" data-at="${i}" ${g.shipments[i]?'':'disabled'}>Embarcar</button>`:`<span class="delivered">Enviado por ${esc(g.players[o.owner].name)}</span>`}</article>`).join('')}</div></section>`:''}
   ${incoming.length?`<section class="panel offers"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${outgoing.length?`<section class="panel offers"><h2>Ofertas enviadas</h2>${outgoing.map(o=>`<div>Para <b>${esc(g.players[o.to].name)}</b> · ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="cancel" data-offer="${o.id}">Retirar</button></div>`).join('')}</section>`:''}

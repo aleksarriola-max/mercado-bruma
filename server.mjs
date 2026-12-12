@@ -8,8 +8,8 @@ const rooms=new Map();
 const rng=()=>randomInt(0,2**32)/2**32;
 const token=()=>randomBytes(24).toString('hex');
 const human=(name)=>({name:String(name??'').trim().slice(0,22)||'Invitado',token:token(),bot:false,last:Date.now(),missed:0,seen:new Set()});
-const assets=new Map([['/','index.html'],['/style.css','style.css'],['/app.mjs','app.mjs'],...['engine.mjs','view.mjs','local.mjs','motion.mjs','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html'].map(file=>['/'+file,file])]);
-const mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','mjs':'text/javascript; charset=utf-8','js':'text/javascript; charset=utf-8','webmanifest':'application/manifest+json','png':'image/png'};
+const assets=new Map([['/','index.html'],['/style.css','style.css'],['/app.mjs','app.mjs'],...['engine.mjs','view.mjs','local.mjs','motion.mjs','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html','art.css','art/bruma.jpg','art/terrain.jpg'].map(file=>['/'+file,file])]);
+const mime={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','mjs':'text/javascript; charset=utf-8','js':'text/javascript; charset=utf-8','webmanifest':'application/manifest+json','png':'image/png','jpg':'image/jpeg'};
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
 const touch=r=>{r.deadline=Date.now()+1000*(timers[r.game.phase]??0);};
 function act(r,p,a){

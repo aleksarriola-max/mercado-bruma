@@ -1,5 +1,5 @@
-const cacheName='mercado-app-v1';
-const shell=['./','./style.css','./app.mjs','./engine.mjs','./view.mjs','./local.mjs','./motion.mjs','./manifest.webmanifest','./icon-192.png','./icon-512.png','./offline.html'];
+const cacheName='mercado-app-v2';
+const shell=['./','./style.css','./app.mjs','./engine.mjs','./view.mjs','./local.mjs','./motion.mjs','./manifest.webmanifest','./icon-192.png','./icon-512.png','./offline.html','./art.css','./art/bruma.jpg','./art/terrain.jpg'];
 const assets=new Set(shell.map(path=>new URL(path,self.location.href).href));
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)));

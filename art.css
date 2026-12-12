@@ -1,0 +1,98 @@
+:root{
+  color-scheme:dark;
+  --paper:#0d1b23;--card:#172832;--text:#f6e8cf;--muted:#adc0c2;
+  --line:#37525a;--green:#739da0;--gold:#f0bd69;
+}
+body{background:radial-gradient(ellipse at 45% 0%,#263c43 0%,transparent 64%),#0d1b23}
+.mast{height:66px;background:#0c1820;border-bottom:1px solid #4b5044}
+button{background:#243743;color:#faecd4;border-color:#52707a}
+button:hover:not(:disabled){background:#36545a;border-color:#a5c9c6}
+button:focus-visible,[tabindex]:focus-visible{outline-color:#fbd38b}
+button:disabled{opacity:.5}
+.primary{background:linear-gradient(#f5cd83,#dba14f);border-color:#fecf81;box-shadow:inset 0 -2px 0 #78502642,0 5px 14px #08131657;color:#231c15}
+.primary:hover:not(:disabled){background:linear-gradient(#fff0b2,#efbc6e)}
+input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
+.mast .quiet:hover{color:#fbecd4}
+.eyebrow{color:#e4bb7f}
+.intro em{color:#f1c783}
+.intro h1{font-size:clamp(42px,5.6vw,88px);text-wrap:balance;text-shadow:0 3px 30px #101612}
+.intro p,.lobby p{color:#c2ccca}
+.landing{position:relative;isolation:isolate;align-items:center;max-width:none;min-height:calc(100svh - 66px);grid-template-columns:min(620px,100%);padding:clamp(35px,7vw,102px) max(26px,calc((100vw - 1280px)/2));overflow:hidden}
+.intro{position:relative;z-index:2}
+.landing .cover{position:absolute;inset:0;z-index:-2;max-width:none;border:none;border-radius:0;background:linear-gradient(90deg,#0c1d24 1%,#0c2027ec 24%,#10242a62 59%,transparent 88%),linear-gradient(0deg,#0e1b24 0%,transparent 55%),url('./art/bruma.jpg') 68% 50%/cover no-repeat,#17323a;box-shadow:none}
+.cover-light{position:absolute;inset:-25% -15%;pointer-events:none;background:radial-gradient(ellipse at 73% 45%,#ffc8872a,transparent 44%);mix-blend-mode:screen;animation:harbor-light 12s ease-in-out infinite alternate}
+.harbor-caption{position:absolute;right:max(24px,calc((100vw - 1280px)/2));bottom:32px;display:flex;align-items:center;gap:10px;color:#ffe4ac;font:italic 19px Georgia,serif}
+.harbor-caption i{width:32px;height:1px;background:#f3c783}
+.room-options{background:#11242ddb}
+.table{max-width:1472px}
+.table-heading{margin-bottom:15px}
+.table h1{color:#f9e9cc}
+.round{background:linear-gradient(155deg,#35494d,#192832);border-color:#77735a}
+.round b{color:#f6d294}
+.seat{background:linear-gradient(130deg,#213640,#172831);border-color:#476169}
+.seat.current{background:linear-gradient(130deg,#4a4b37,#24393e);border-color:#ceab67}
+.seat i{box-shadow:0 0 10px var(--seat)}
+.seat strong{color:#fff0d1}
+.columns{grid-template-columns:minmax(0,1fr) minmax(286px,340px)}
+.board-pane{background:#112832;border:1px solid #526a68;box-shadow:0 16px 39px #050d1499,inset 0 0 0 1px #98bac42a}
+.board-top,.board-bottom{background:linear-gradient(90deg,#11262f,#1e3840);min-height:42px;border-block:1px solid #68818a26}
+.board-top{color:#f0c783}.board-bottom{min-height:63px;color:#d3e0df}
+.map{background:#122c37}
+.sea-current{animation:water-drift 19s linear infinite;animation-delay:var(--elapsed);opacity:.46;pointer-events:none}
+.wake{fill:none;stroke:#b7e1de;stroke-width:1;opacity:.74}
+.sailing{animation:voyage 17s ease-in-out infinite alternate;animation-delay:var(--elapsed);pointer-events:none;filter:drop-shadow(1px 3px 3px #081e28)}
+.sail-south{animation-name:return-voyage;animation-duration:23s}
+.tile>polygon:first-child{stroke:#10242a;stroke-width:5}
+.terrain-art,.terrain-rim,.tile-crest{pointer-events:none}
+.terrain-rim{fill:none;stroke:#ede0b9;stroke-opacity:.56;stroke-width:1.45;stroke-linejoin:round}
+.tile-crest{fill:#fff5d9;font:700 13px Georgia,serif;paint-order:stroke;stroke:#0d2630;stroke-width:3;opacity:.95}
+.tile.target:hover .terrain-rim,.tile.target:focus .terrain-rim{stroke:#ffe184;stroke-width:4;stroke-opacity:1}
+.chip{fill:#ffebbe;stroke:#293733;stroke-width:1.6;filter:drop-shadow(0 3px 2px #112631b8)}
+.number{fill:#172c33;font-weight:900}
+.piece-shadow{fill:#05131a;opacity:.66}
+.building path{stroke:#152730;stroke-width:1.15}
+.building .piece-wall{fill:#ecdfbd}.building .piece-side{fill:#8b9c8f}
+.building .piece-roof,.building .piece-spire{fill:var(--seat)}
+.building .piece-door{fill:#42595c}.building .piece-body{filter:drop-shadow(1px 2px 2px #0b1927)}
+.building-drop path{animation:none}.building-drop .piece-body{animation:piece-drop .66s cubic-bezier(.2,.8,.3,1) both;transform-box:fill-box;transform-origin:50% 90%}
+.route{stroke-width:7;filter:drop-shadow(0 2px 1px #112834) drop-shadow(0 0 2px var(--seat))}
+.route-touch{fill:transparent;cursor:pointer}.candidate-route:focus>.candidate,.candidate-route:hover>.candidate{stroke:#fff4ce;opacity:1}
+.candidate{stroke:#ffe8ac;filter:drop-shadow(0 0 4px #ffcf68bd)}
+.cand-vertex{animation:plot-glow 2s ease-in-out infinite;animation-delay:var(--elapsed)}
+.tile.producing .terrain-art{animation:land-flare 1s var(--offset,0ms) ease both}
+.tile.producing .terrain-rim{animation:land-trace 1s var(--offset,0ms) ease both}
+.panel{background:linear-gradient(160deg,#20343d,#172832 64%);border-color:#3f5c64;box-shadow:0 8px 21px #07182157}
+.panel h2{color:#f5ddb3}
+.panel-head>span,.panel-head .live{color:#9bddaf}
+.quote{border-color:#4761687a}
+.good{box-shadow:inset 0 1px 1px #fff6d39c,0 2px 4px #0e2028a8}
+.quote-actions button{background:#1e3540}
+.quote-actions button:hover:not(:disabled){background:#355259}
+.spark{color:#83d6ab}
+.quote.price-up{animation:bruma-up .87s both}.quote.price-down{animation:bruma-down .87s both}
+.move.rising{color:#a8e6a7}.move.falling{color:#ffac94}
+.inventory>div,.freight article{background:#233943;border-color:#4c6870}
+.build .selected{color:#251910}
+.trade-fields input,fieldset input{color:var(--text)}
+.map-tip{background:#12262f;border-color:#c99f66}
+#toast:not(:empty){background:#193039;color:#ffe4ae;border-color:#b08b54}
+.fx-cargo{position:absolute;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;box-shadow:0 0 17px #ffd88cbf;border:1px solid #ffe0a8;background:#f1cf85;color:#25343b;font-weight:bold}
+@keyframes water-drift{to{transform:translate(72px,42px)}}
+@keyframes voyage{50%{transform:translate(19px,-23px) rotate(-3deg)}100%{transform:translate(43px,-51px)}}
+@keyframes return-voyage{50%{transform:translate(-25px,6px) rotate(3deg)}100%{transform:translate(-52px,16px)}}
+@keyframes harbor-light{from{transform:translateX(-3%);opacity:.38}to{transform:translateX(3%);opacity:.86}}
+@keyframes plot-glow{50%{opacity:.58;stroke-width:4}}
+@keyframes land-flare{35%{filter:brightness(1.45) saturate(1.32)}}
+@keyframes land-trace{36%{stroke:#fff1ab;stroke-opacity:1;stroke-width:5}}
+@keyframes bruma-up{25%{background:#38624c}}
+@keyframes bruma-down{25%{background:#673d3d}}
+@media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr) 285px}}
+@media(max-width:680px){
+  .landing{min-height:calc(100svh - 54px);grid-template-columns:1fr;align-items:end;padding:190px 18px 30px}
+  .landing .cover{background:linear-gradient(0deg,#0d1b23 0%,#0d1b23 29%,#0d1b23ea 49%,transparent 100%),url('./art/bruma.jpg') 61% top/auto 440px no-repeat,#0d1b23}
+  .harbor-caption{top:139px;bottom:auto;right:18px;font-size:14px}
+  .mast{height:54px}.intro h1{font-size:clamp(39px,11vw,60px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .sea-current,.sailing,.cover-light,.cand-vertex,.tile.producing .terrain-art,.tile.producing .terrain-rim,.building-drop .piece-body,.quote.price-up,.quote.price-down{animation:none}
+}

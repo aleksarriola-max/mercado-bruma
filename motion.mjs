@@ -46,6 +46,28 @@ function mark(selector,name){
   return element;
 }
 
+function sendCargo(tile,delay){
+  const type=tile?.dataset.gather;
+  if(type===undefined||type==='')return;
+  const destination=document.querySelector(`[data-cargo="${type}"]`);
+  const from=point(tile),to=point(destination);
+  if(!from||!to)return;
+  const {x,y}={x:to.x-from.x,y:to.y-from.y};
+  const chip=document.createElement('span');
+  chip.className='fx-cargo';
+  chip.style.left=from.x+'px';
+  chip.style.top=from.y+'px';
+  chip.textContent=destination.querySelector('.good').textContent;
+  document.querySelector('#effects').append(chip);
+  const animation=chip.animate([
+    {opacity:0,transform:'translate(-50%,-50%) scale(.3)'},
+    {opacity:1,offset:.22,transform:'translate(-50%,calc(-50% - 26px)) scale(1.16)'},
+    {opacity:1,offset:.68,transform:`translate(calc(-50% + ${x*.62}px),calc(-50% + ${y*.62-33}px)) scale(.88)`},
+    {opacity:0,transform:`translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(.47)`}
+  ],{delay,duration:810,easing:'cubic-bezier(.23,.65,.29,1)',fill:'both'});
+  animation.finished.then(()=>chip.remove(),()=>chip.remove());
+}
+
 export function playMotion(change,game){
   if(!change||reduced())return;
   if(change.rolled){
@@ -57,6 +79,7 @@ export function playMotion(change,game){
       const tile=mark(`[data-region="${id}"]`,'producing');
       if(tile)tile.style.setProperty('--offset',340+i*85+'ms');
       burst(tile,{delay:400+i*85,count:7,range:39,color:'#ffe5a3'});
+      sendCargo(tile,490+i*95);
     });
   }
   for(const {i,delta} of change.prices){
