@@ -1,0 +1,116 @@
+# Mercado · Estado y lista de trabajo
+
+El nivel general es **intermedio**, con una base técnica **avanzada** para un proyecto web personal. La escala es novato, principiante, intermedio, avanzado, profesional y maestro. La evaluación se refiere a lo que se ha construido y comprobado en el juego.
+
+| Área | Nivel actual | Qué existe y qué falta comprobar |
+| --- | --- | --- |
+| Identidad y dirección de arte | Intermedio | Costa, puertos y cartas reconocibles. Falta consolidar el estilo de criaturas, personajes y efectos. |
+| Reglas y decisiones | Avanzado | Motor, dos modalidades, contratos, cartas y bots. Falta observar qué estrategias eligen jugadores humanos. |
+| Ritmo y equilibrio | Intermedio | Simulaciones repetibles. Falta medir duración y turnos inactivos con el grupo. |
+| Aprendizaje | Intermedio | Guía contextual y ayudas de construcción. Falta observar la primera partida de una persona nueva. |
+| Controles y accesibilidad | Intermedio | Teclado, lista de cruces, mapa ilustrado y movimiento reducido. Faltan pruebas con lectores de pantalla y teléfonos físicos. |
+| Cámara, animación y sonido | Intermedio | Dados, producción, cartas, embarques y controles de cámara. El Dragón vigía es el primer personaje animado de esta revisión. Falta evaluar el acabado y la lectura en una partida real. |
+| Multijugador | Intermedio | Invitaciones y reconexión verificadas en pruebas locales. Falta una URL pública para jugar con amigos. |
+| Guardado y recuperación | Avanzado | Pruebas de recuperación, caducidad y dos asientos por HTTP. Falta verificar el disco y restaurar una copia en el alojamiento real. |
+| Rendimiento | Intermedio | Mapa alternativo y suspensión de animaciones con movimiento reducido. Faltan datos en equipos físicos modestos. |
+| Pruebas y publicación | Avanzado | Pruebas automatizadas, compilación y Pages pública. Las mejoras técnicas recientes se revisan en el PR #9. |
+| Operación y mantenimiento | Principiante | Repositorio y workflow documentados. Queda pendiente operar la primera instancia pública de salas. |
+
+## Lista para retomar
+
+- [ ] Alojar y verificar una sala pública con dos amigos.
+- [ ] Probar el Dragón vigía con gente y ajustar escala, aterrizaje y lectura de la región.
+- [ ] Observar una primera partida completa y registrar dudas.
+- [ ] Medir ritmo, equilibrio y rendimiento en teléfonos físicos.
+- [ ] Ensayar la restauración de una copia en el alojamiento de salas.
+
+## Dragón vigía
+
+La jugada confirmada conserva su identificador interno `auditor` y las reglas del motor. El tablero 3D usa geometría original de Three.js para el cuerpo, alas, sombra y vuelo. La región custodiada queda identificada en ambos mapas. Si el jugador recarga o usa movimiento reducido, el dragón se muestra posado. El vuelo inicial está pensado para un acabado posterior con mayor detalle y sonido propio.
+
+[Workflow técnico](workflow.md) · [Auditorías visuales](auditoria/) · [Producción visual](produccion/)
+
+## Ciclo 1 · Recuperación de una partida privada
+
+- **Situación inicial.** La prueba HTTP solo restauraba la apertura de la sala. Un archivo con JSON válido y un juego incompleto llegaba a la API y fallaba con un error genérico.
+- **Criterio.** Ambos asientos juegan antes de la copia y vuelven a sus posiciones tras restaurarla. El invitado puede repetir la última solicitud sin duplicarla y luego completar su turno. El servidor conserva los archivos incompletos y recupera las salas sanas.
+- **Evidencia.** La regresión del archivo incompleto reprodujo un 400 donde se esperaba que el asiento ya no estuviera disponible. Tras el cambio pasó junto con la prueba HTTP. Esta copia se tomó con el proceso detenido y se restauró en otro directorio. Se verificó también que ningún asiento reciba la mano del rival.
+- **Pendiente.** Probar la recuperación con dos personas en sus propios dispositivos. El próximo ciclo se centrará en cómo un jugador nuevo identifica la primera acción disponible.
+- **Ritmo de referencia.** Con cuatro bots y las semillas 1 a 12, Mercado tuvo 52 de 531 turnos sin acción y una mediana de 44,5 turnos. Reserva clásica tuvo 349 de 1040 y una mediana de 85,5. Coincide con el registro anterior de bots. Estas medidas no representan partidas humanas.
+
+## Ciclo 2 · Del primer puesto a la primera ruta
+
+- **Situación inicial.** El puesto se podía elegir por lista, pero al confirmarlo el foco saltaba a un marcador del mapa. A 320, 390 y 1440 px faltaba un selector equivalente para tramos.
+- **Criterio.** La guía lleva al selector durante la colocación inicial. Después de confirmar el puesto, el selector de tramos recibe el foco. Elegir un tramo abre su revisión gratuita. Cancelar devuelve el foco a la lista y confirmar construye la ruta elegida.
+- **Evidencia.** Chromium, mapa ilustrado y movimiento reducido. El selector de tramos pasó de 0 a 1 en los tres tamaños. Se seleccionó el tramo, se canceló, se volvió a elegir y se guardó la ruta. Confirmación con teclado a 1440 px y toque emulado a 320 y 390 px. [Captura a 320 px](auditoria/primera-ruta.webp)
+- **Pendiente.** Una persona que nunca haya jugado y un teléfono físico permitirán comprobar si las instrucciones se entienden en una partida real. El próximo ciclo revisará las indicaciones durante la primera tirada y el comercio.
+
+## Ciclo 3 · De la tirada al comercio
+
+- **Situación inicial.** Una tirada sin materiales dejaba el aviso vacío incluso si el jugador había ganado una moneda. Desde los dados había acceso a construcción, pero hacía falta buscar el mercado o la reserva más abajo.
+- **Criterio.** Tras una tirada observada en directo, el jugador recibe una explicación de su resultado. Un acceso junto a los dados lleva al comercio de su modalidad. El aviso permanece durante las operaciones del mismo turno.
+- **Evidencia.** Chromium con movimiento reducido, a 320 y 1440 px en Reserva clásica y a 390 y 1440 px en Mercado. Antes había 0 avisos y 0 accesos directos en los cuatro casos. Después se comprobó el aviso, el foco del panel y un canje o una venta. [Comparativa de modalidades](auditoria/primera-tirada.webp)
+- **Pendiente.** Observar dónde mira primero una persona nueva al tirar. El siguiente ciclo puede avanzar con la señal sonora del Dragón vigía.
+
+## Ciclo 4 · Sonido del Dragón vigía
+
+- **Situación inicial.** El vuelo terminaba sin una señal audible. La prueba de audio observó cero tonos al mover el dragón con efectos activos.
+- **Criterio.** Dar al aterrizaje un golpe grave de dos tonos. En 3D debe coincidir con el final del vuelo. En el mapa ilustrado y con movimiento reducido debe acompañar la aparición inmediata. Respetar el ajuste de efectos y mantener silencio al recargar.
+- **Evidencia.** La prueba automatizada comprueba el momento del sonido, silencio con efectos desactivados o pestaña oculta y ausencia de sonido sin una jugada. Chromium a 390 px registró tonos programados a 1,50 y 1,56 segundos en 3D, y a 0,015 y 0,075 segundos con movimiento reducido. Ambos casos registraron cero tonos al recargar.
+- **Pendiente.** Escuchar el volumen y el timbre con jugadores en teléfonos y altavoces físicos. El próximo ciclo puede revisar cómo se indica la región bloqueada sin depender del color.
+
+## Ciclo 5 · Región custodiada sin depender del color
+
+- **Situación inicial.** En el tablero ilustrado el nombre accesible del terreno omitía el bloqueo. El tablero ofrecía 18 destinos durante el turno rival simulado, mientras que el tablero 3D no ofrecía ninguno. Los tres tamaños comprobados carecían de un texto visible persistente fuera del mapa.
+- **Criterio.** Identificar la región mediante una marca y un texto persistente en ambos mapas, anunciar el bloqueo en el nombre del terreno y reservar los destinos seleccionables al jugador activo.
+- **Evidencia.** Chromium en escala de grises y movimiento reducido a 320, 390 y 1440 px. Se verificó una región con marca × y aviso de producción bloqueada en los tres casos, con cero destinos durante el turno rival. [Captura de ambos mapas](auditoria/region-custodiada.webp)
+- **Pendiente.** Probar los avisos con un lector de pantalla y una persona nueva. El próximo ciclo puede revisar las invariantes del Dragón vigía durante la producción y la selección de víctimas.
+
+## Ciclo 6 · Producción y protección del Dragón vigía
+
+- **Situación inicial.** El motor podía incluir una región vacía en la lista que resalta el tablero si otra región del mismo material producía. Se reprodujo en Mercado y Reserva clásica con tres regiones del mismo material y número.
+- **Criterio.** Señalar la región libre que produjo y excluir la región vacía y la custodiada. Verificar que el Dragón amistoso pueda posarse sin tomar materiales de un rival protegido.
+- **Evidencia.** Las dos regresiones pasaron de dos regiones señaladas a una. También comprobaron las manos y la reserva. La prueba de protección confirmó que el destino cambia y las manos se conservan. Cuatro bots y 12 semillas por modalidad dieron los mismos resultados de referencia. Mercado quedó en 52/531 turnos sin acción y mediana 44,5. Reserva clásica quedó en 349/1040 y mediana 85,5.
+- **Pendiente.** Complementar la muestra de bots con partidas humanas. El siguiente ciclo puede verificar que una jugada rechazada se pueda retomar sin perder su selección.
+
+## Ciclo 7 · Reintentar una mejora con especialización
+
+- **Situación inicial.** Si fallaba el guardado y el tablero se volvía a dibujar, se borraba la especialización elegida y el botón Confirmar quedaba desactivado.
+- **Criterio.** Mantener la especialización y su explicación en la revisión vigente. Cuando se normalice el guardado, permitir confirmar la misma obra.
+- **Evidencia.** Chromium a 390 px con toque emulado y movimiento reducido. En una mesa local en fase de construcción, se eligió mejorar un puesto y se seleccionó la especialización de puerto. Se provocó un fallo de escritura de la partida en `localStorage`, se confirmó y se cambió la cámara tras el aviso. Antes, el selector se vaciaba. Después, conservó la opción y dejó Confirmar habilitado. Al restaurar el guardado, se confirmó con Enter y se comprobó la especialización en la partida guardada. Pasaron las 43 pruebas y la compilación estática.
+- **Pendiente.** Probar la misma intención de construcción tras una desconexión real en sala privada y verificar que un turno vencido limpie la revisión.
+
+## Ciclo 8 · Vigencia de una construcción al reconectar
+
+- **Situación inicial.** Si la sala avanzaba dos acciones durante una desconexión, podía volver a la misma fase y al mismo número de turno. En el orden de colocación inicial esto sucede cuando el último asiento coloca dos puestos consecutivos. El navegador seguía mostrando Confirmar para el cruce que se había elegido en el paso anterior.
+- **Criterio.** Mantener la revisión si se recupera el mismo paso y retirar la revisión cuando cambia el paso, la fase, el turno o el asiento activo. La siguiente colocación debe poder elegirse y confirmarse.
+- **Evidencia.** Sala privada de tres asientos, Chromium a 390 px y red desactivada solo para el navegador. En el último asiento del primer recorrido, seleccionar un cruce y comprobar que una primera reconexión conserva la revisión. Desconectar otra vez y, usando el mismo asiento por HTTP, colocar un puesto en otro cruce y conectar su ruta. Mantener libre el cruce que se había elegido en el navegador. Reconectar cuando ese mismo asiento debe colocar su segundo puesto. Antes seguía visible Confirmar. Después se ocultó y seleccionar el cruce de nuevo permitió confirmar con Enter y avanzar a la ruta.
+- **Pendiente.** Repetir el escenario con el avance automático por vencimiento del reloj y evaluar si hace falta explicar en pantalla por qué desapareció la revisión.
+
+## Ciclo 9 · Aviso al perder una revisión sin conexión
+
+- **Situación inicial.** Al reconectar tras vencer el reloj, la selección se retiraba correctamente, pero el jugador solo veía que la acción disponible había cambiado.
+- **Criterio.** Anunciar el cierre de la revisión cuando la sala haya avanzado durante el corte. Si se recupera el mismo paso, conservar la selección sin mostrar ese aviso.
+- **Evidencia.** En Chromium a 390 px, se seleccionó un cruce de una sala privada de tres asientos y se interrumpió la red del navegador. Una reconexión sin jugadas conservó la revisión. Tras un segundo corte, se adelantó 46 segundos el reloj de prueba del servidor por encima de los 45 disponibles para el puesto inicial. Se comprobó que el servidor aplicó una sola acción automática y pasó a la elección de ruta. Al reconectar se retiró Confirmar y apareció el aviso con `role="status"`. Antes, el mismo escenario dejaba vacío el aviso. Pasaron las 43 pruebas y la compilación estática. [Captura del aviso](auditoria/aviso-reconexion.webp)
+- **Pendiente.** Comprobar con lector de pantalla el anuncio y el recorrido de teclado hacia el siguiente tramo.
+
+## Ciclo 10 · Continuar con teclado tras reconectar
+
+- **Situación inicial.** Si el reloj cerraba una revisión con el foco en Confirmar, el navegador lo devolvía al cuerpo de la página. La nueva lista quedaba disponible, pero había que buscarla otra vez con Tab.
+- **Criterio.** Si el foco se pierde al cerrar la revisión y hay una lista de colocación disponible, enfocarla al reconectar. Si el foco está en otro control, respetarlo.
+- **Evidencia.** Chromium a 390 px, tres asientos privados y reloj de prueba adelantado 46 segundos durante el corte de red. Antes el foco quedaba en `BODY`. Después pasó a «Elegir tramo por lista». Flecha abajo seleccionó un tramo, llevó el foco a Confirmar y Enter guardó la ruta. Se verificó en el árbol de accesibilidad que el aviso tiene rol de estado. [Captura del foco](auditoria/foco-reconexion.webp)
+- **Pendiente.** Escuchar el aviso en un lector de pantalla y comprobar el recorrido en un dispositivo físico.
+
+## Ciclo 11 · Mantener el foco al actualizar la mesa
+
+- **Situación inicial.** Al cambiar la presencia de otro asiento, el tablero se redibujaba y el foco del selector de cruces desaparecía aunque la construcción seguía vigente.
+- **Criterio.** Conservar el foco del selector que se está usando si sigue disponible después de una actualización. Aplicar el mismo criterio a cruces, tramos y especializaciones.
+- **Evidencia.** En una sala privada de tres asientos en Chromium a 390 px, se eligió un cruce y se volvió a enfocar su lista. Se dejó que un invitado pasara a desconectado y se consultó la sala con su asiento para cambiar de nuevo su presencia. Se verificó que el navegador reemplazara el control. El foco pasó de perderse en `BODY` a quedarse en la lista con su selección. Dos pulsaciones de Tab y Enter confirmaron el puesto y abrieron la lista de rutas. Pasaron las 43 pruebas y la compilación estática. [Captura](auditoria/foco-cruce.webp)
+- **Pendiente.** Repetir la prueba de presencia con la lista de especializaciones abierta y comprobar el comportamiento de las listas nativas en un teléfono.
+
+## Ciclo 12 · Ayuda accesible de especialización
+
+- **Situación inicial.** El selector incluía el texto de ayuda en su nombre accesible. Pasaba de «Especialización La especialización se mantiene toda la partida» a «Especialización +1 M por embarque…» al elegir Portuaria.
+- **Criterio.** Mantener «Especialización» como nombre estable y asociar la ventaja como descripción. Conservar el foco y la elección si cambia la presencia de un invitado.
+- **Evidencia.** En Chromium a 390 px y movimiento reducido se cargó una sala privada de tres asientos con el turno de construcción en curso, un puesto propio y materiales para mejorarlo. Se eligió Portuaria y se reactivó la presencia de otro asiento por HTTP. Se comprobó que el selector fue reemplazado, conservó el foco y la opción, y expuso la ventaja como descripción. Tab, Tab y Enter confirmaron la obra y el servidor guardó la especialización. [Captura](auditoria/ayuda-especializacion.webp)
+- **Pendiente.** Escuchar el nombre y la descripción con un lector de pantalla y comprobar la apertura del selector en un teléfono físico.
