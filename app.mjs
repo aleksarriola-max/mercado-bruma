@@ -176,6 +176,12 @@ function receive(next){
       (next.game?.turn!==room?.game?.turn||next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
     if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';preview=null;}
     const motion=changes(room?.game,next.game);
+    if(motion?.rolled&&next.game.rollSerial===room.game.rollSerial+1){
+      const before=room.game.players[room.me].hand;
+      const after=next.game.players[next.me].hand;
+      motion.cargo=after.slice(0,goods.length).map((amount,i)=>Math.max(0,amount-before[i]));
+      motion.cargoText=bundleText(motion.cargo);
+    }
     room=next;recordResult(next);render(motion);playMotion(motion,next.game);sound.play(motion);
     syncCardReveal();
   }else room=next;
@@ -649,7 +655,7 @@ function freightCard(g,p,order,index){
   </article>`;
 }
 
-function game(g){
+function game(g,change){
   const me=room.me,p=g.players[me],active=g.active===me,build=active&&g.phase==='build';
   const owner=g.players[g.active];
   const inventory=`<section class="inventory-dock" aria-label="Tu almacén"><span class="dock-title">Tu almacén</span><div class="inventory" data-inventory>${p.hand.slice(0,g.bank?5:6).map((n,i)=>`<div data-cargo="${i}" aria-label="${n} ${goods[i]??'monedas'}"><span class="good" style="--good:${terrain[i]??'#e0b955'}" aria-hidden="true">${glyph[i]}</span><b>${n}</b><small>${goods[i]??'Monedas'}</small></div>`).join('')}</div></section>`;
@@ -695,7 +701,7 @@ function game(g){
   ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${tideWarning}
   ${coach(g)}
-  <div class="columns"><section class="board-pane"><div class="board-bottom"><span role="status" aria-live="polite">${esc(message)}</span><div class="actions">${g.lastDice.map(n=>die(n)).join('')}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
+  <div class="columns"><section class="board-pane"><div class="board-bottom"><span role="status" aria-live="polite">${esc(message)}${change?.cargoText?` <strong class="production-receipt">Recibiste ${esc(change.cargoText)}.</strong>`:''}</span><div class="actions">${g.lastDice.length?`<div class="dice-tray" role="group" aria-label="Tirada de ${g.lastDice.reduce((a,b)=>a+b,0)}">${g.lastDice.map(die).join('')}</div>`:''}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?'<button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>':''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
     <div class="board-top"><span>${phases[g.phase]}</span><div class="camera-tools"><span id="clock"></span><div class="camera-orbit" hidden>
     <button type="button" data-local="orbit-left" aria-label="Girar el mapa a la izquierda">←</button>
     <button type="button" data-local="orbit-right" aria-label="Girar el mapa a la derecha">→</button>
@@ -724,7 +730,7 @@ function render(change){
   const focused=document.activeElement;
   const control=app.contains(focused)&&focused?.closest('.board-pane,.turn-guide')?focused.dataset:null;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
-  app.innerHTML=room?.game?game(room.game):room?lobby():home();
+  app.innerHTML=room?.game?game(room.game,change):room?lobby():home();
   drawIsland(change);
   if(selector)activeMapTarget(selector)?.focus();
   else if(control&&!dialog.open){
