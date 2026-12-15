@@ -374,3 +374,4 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 @keyframes reveal-card-in{from{opacity:0;transform:perspective(700px) translateY(16px) rotateX(-12deg) scale(.95)}}
 @keyframes reveal-card-out{to{opacity:0;transform:translateY(10px) scale(.97)}}
 @media(prefers-reduced-motion:reduce){.revealed-card,.revealed-card.leaving{animation:none}}
+.freight-marker{position:absolute;top:-8px;left:-8px;border-radius:50%;padding:1px 5px;background:#1f3f46;color:#fff;font-size:11px}

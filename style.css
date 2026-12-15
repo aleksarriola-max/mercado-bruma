@@ -58,4 +58,5 @@ dialog{border:1px solid var(--line);padding:20px;border-radius:10px;background:v
 .freight-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .freight article{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;background:#eee9da;border:1px solid var(--line);border-radius:7px;padding:8px}
 .freight article small{display:block;font-size:11px;color:var(--muted)}.freight button,.delivered{font-size:12px}
+.freight-requirements{grid-column:2 / -1;margin:0;padding-left:1em;color:var(--muted);font-size:12px}
 @media(max-width:640px){.freight-list{grid-template-columns:1fr}.mast-actions{gap:0}.mast .quiet{font-size:12px}}

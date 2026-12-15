@@ -57,13 +57,19 @@ node scripts/build-demo.mjs
 ## Diseño
 
 - **Mercado vivo.** Cada orden mueve el precio y los puertos mejoran la cotización. La primera operación de cada mercancía fija su dirección de compra o venta durante esa ronda.
-- **Contratos de embarque.** Dos cargas públicas se renuevan por ronda. Un puerto habilitado, cuatro unidades y una entrega disputada se convierten en monedas e influencia. Cada colonia puntúa hasta dos entregas.
+- **Contratos de embarque.** Dos cargas públicas se renuevan por ronda. Las cargas costeras piden cuatro unidades y las insulares, tres. Cada contrato muestra los materiales que faltan y si hace falta habilitar un puerto. Las entregas completadas suman monedas e influencia. Cada colonia puntúa hasta dos entregas.
 - **Información privada.** El motor valida las acciones. Las salas devuelven una vista filtrada para cada asiento y el navegador guarda el token de reconexión.
 - **Feedback visual.** Los dados anuncian la producción, los tramos se dibujan al construirse y las cotizaciones señalan el cambio. Se respeta la preferencia de movimiento reducido.
 
+## Contratos con ruta
+
+En cada ronda par aparece un contrato que conecta una región con un puerto general específico. El mapa anuncia los dos puntos una ronda antes. **O** marca la región de origen y **P** el puerto de destino.
+
+Necesitas un puesto o una bolsa junto al origen, otro en el puerto marcado y una cadena continua de tramos propios entre ambos. Un puesto rival corta el paso. El encargo pide cuatro mercancías y paga 4 monedas y 1 de influencia. El contrato se renueva al cambiar de ronda como los demás.
+
 ## Alcance actual
 
-Las salas multijugador viven en memoria del servidor. La mesa local conserva la partida en el navegador. Quedan pendientes persistencia de salas, repeticiones y una prueba de cuatro personas con medición de duración. Las pruebas automatizadas cubren partidas completas con bots, restauración local, embarques, recursos de instalación y disparadores de animación. El siguiente paso de diseño está en [la revisión de producto](ROADMAP.md).
+Las salas multijugador guardan las jugadas y los asientos en el servidor. La mesa local conserva la partida en el navegador. Quedan pendientes las repeticiones y una prueba de cuatro personas con medición de duración. Las pruebas automatizadas cubren partidas completas con bots, restauración local, embarques, recursos de instalación y disparadores de animación. El siguiente paso de diseño está en [la revisión de producto](ROADMAP.md).
 
 
 ### Rivales
