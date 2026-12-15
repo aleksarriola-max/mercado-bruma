@@ -135,3 +135,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** En la misma pestaña, usar el identificador de compra para revelar la carta cuando reaparezca en la mano privada. Mostrarla una sola vez y mantener su identidad fuera de la vista de otros asientos.
 - **Evidencia.** Chromium a 390 px con movimiento reducido en una sala privada de tres asientos. Se dejó que el servidor procesara las dos peticiones con el mismo identificador y se descartaron las dos respuestas. Se comprobó un solo cobro, una sola carta y un solo avance de la secuencia. Antes la carta no se revelaba. Después apareció al recuperar la sala. Tras guardarla para después, tres consultas adicionales no volvieron a abrirla. El rival solo recibió el conteo público. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/carta-recuperada.webp)
 - **Pendiente.** Verificar el recorrido hacia la mano después de recargar la pestaña mientras la respuesta de compra está pendiente.
+
+## Ciclo 16 · Recuperar una carta después de recargar
+
+- **Situación inicial.** Si el comprador recargaba la página antes de recibir la respuesta, la carta quedaba en su mano privada y se perdía la revelación inicial.
+- **Criterio.** Recuperar la revelación en la misma pestaña tras recargar. Usar el identificador de compra para encontrar la carta en la vista privada del jugador y borrar el identificador al mostrarla o al recibir un rechazo definitivo.
+- **Evidencia.** Chromium a 390 px y movimiento reducido, con tres asientos privados. El servidor guardó la compra y se retuvo su respuesta. Se recargó la página antes de que llegara. Antes se abría el tablero sin revelar la carta. Después se mostró al comprador y quedó disponible en su mano tras una segunda recarga. Se verificó una sola compra y que el rival no recibiera la identidad. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/carta-tras-recarga.webp)
+- **Pendiente.** Comprobar la reanudación cuando el navegador bloquea el almacenamiento de sesión. En ese caso la recuperación de la revelación se limita a la página abierta.

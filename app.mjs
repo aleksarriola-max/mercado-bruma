@@ -41,7 +41,20 @@ function setGuide(enabled){
 let rollReceipt;
 let room,selected='',card='',pending=false,polling=false,connectionLost=false,toastTimer;
 let camera=0,preview=null;
-let interruptedPurchase;
+const purchaseStorage='mercado-pending-purchase';
+let pendingPurchase;
+if(!localMode){
+  try{pendingPurchase=JSON.parse(sessionStorage.getItem(purchaseStorage));}catch{}
+}
+function rememberPurchase(key){
+  if(localMode||!session)return;
+  if(!key&&pendingPurchase?.code!==session.code)return;
+  pendingPurchase=key?{code:session.code,key}:undefined;
+  try{
+    if(pendingPurchase)sessionStorage.setItem(purchaseStorage,JSON.stringify(pendingPurchase));
+    else sessionStorage.removeItem(purchaseStorage);
+  }catch{}
+}
 let scene3D,sceneLoading,sceneUnavailable=false;
 let wants3D=new URL(location.href).searchParams.get('visual')!=='relieve';
 try{
@@ -208,7 +221,7 @@ async function action(a){
   const current=session,g=room?.game;
   const expected=g?{phase:g.phase,turn:g.turn,step:g.step}:undefined;
   const body={...a,expected,key:crypto.randomUUID?.()??Date.now()+'-'+Math.random()};
-  if(a.type==='card')interruptedPurchase=undefined;
+  if(a.type==='card')rememberPurchase(body.key);
   pending=true;
   try{
     const previous=g?.players[room.me].hand;
@@ -225,15 +238,15 @@ async function action(a){
       if(received.some(Boolean))tell('Recibiste '+bundleText(received)+'.');
       else if(a.kind==='corner')tell('Los rivales no tenían ese material.');
     }
-    if(a.type==='card')revealPurchase(body.key);
+    if(a.type==='card'&&revealPurchase(body.key))rememberPurchase();
     return true;
   }catch(e){
     if(session===current){
+      if(a.type==='card'&&(e.code==='room-save-failed'||(e.status&&e.status<500)))rememberPurchase();
       if(e.code==='room-save-failed'){
         showConnection(false);
         tell(e.message);
       }else if(!localMode&&(!e.status||e.status>=500)){
-        if(a.type==='card')interruptedPurchase={session:current,key:body.key};
         showConnection(true);
         tell('Se cortó la conexión. La mesa se actualizará al volver.');
       }else tell(e.message);
@@ -1009,7 +1022,8 @@ document.addEventListener('click',async e=>{
   if(el.id==='leave'||d.local==='new-game'){
     if(pending)return;
     localStorage.removeItem(storage);
-    session=null;room=null;selected='';card='';preview=null;interruptedPurchase=undefined;showConnection(false);render();return;
+    rememberPurchase();
+    session=null;room=null;selected='';card='';preview=null;showConnection(false);render();return;
   }
   if(d.local==='map-style'){
     wants3D=!wants3D;
@@ -1204,9 +1218,9 @@ async function poll(){
       const reviewHadFocus=interruptedPreview&&document.activeElement?.closest('.placement-review');
       showConnection(false);
       receive(next);
-      if(interruptedPurchase?.session===current&&
-        (!dialog.open||dialog.querySelector('[data-local=confirm-card]'))&&revealPurchase(interruptedPurchase.key)){
-        interruptedPurchase=undefined;
+      if(!pending&&pendingPurchase?.code===current.code&&
+        (!dialog.open||dialog.querySelector('[data-local=confirm-card]'))&&revealPurchase(pendingPurchase.key)){
+        rememberPurchase();
       }
       if(interruptedPreview&&!preview){
         if(reviewHadFocus&&document.activeElement===document.body){
@@ -1219,7 +1233,8 @@ async function poll(){
     if(session!==current)return;
     if(e.status===401){
       forgetSeat(current);
-      localStorage.removeItem(storage);session=null;room=null;interruptedPurchase=undefined;showConnection(false);render();tell(e.message);
+      rememberPurchase();
+      localStorage.removeItem(storage);session=null;room=null;showConnection(false);render();tell(e.message);
     }else if(!localMode)showConnection(true);
     else if(!dialog.open)modal('Mesa en pausa',`<p>${esc(e.message)}</p><button data-local="retry-save">Reintentar</button>`);
   }finally{polling=false;}
