@@ -176,7 +176,11 @@ function receive(next){
   if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
     if(dialog.open&&dialog.querySelector('#barter-form')&&
       (next.game?.turn!==room?.game?.turn||next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
-    if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';preview=null;}
+    const previous=room?.game,incoming=next.game;
+    if(previous?.phase!==incoming?.phase||previous?.turn!==incoming?.turn||
+      previous?.step!==incoming?.step||previous?.active!==incoming?.active){
+      selected='';card='';preview=null;
+    }
     const motion=changes(room?.game,next.game);
     if(motion?.rolled&&next.seq===room.seq+1&&next.game.rollSerial===room.game.rollSerial+1){
       const before=room.game.players[room.me].hand;
