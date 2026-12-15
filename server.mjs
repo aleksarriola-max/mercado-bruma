@@ -18,6 +18,7 @@ const mime={'LICENSE':'text/plain; charset=utf-8','html':'text/html; charset=utf
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
 const onlineGrace=60000;
 const retention=7*24*3600000;
+const expired=(room,time)=>time-room.last>retention;
 const json=(res,code,body)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(body));
 
 async function input(req){
@@ -33,7 +34,7 @@ function touch(r,now){
 }
 function act(r,p,a,now,rng){
   const old=r.game;
-  r.game=apply(old,p,a,rng);
+  r.game=apply(old,p,a,rng,now);
   r.seq++;
   if(old.active!==r.game.active||old.phase!==r.game.phase||old.turn!==r.game.turn||old.step!==r.game.step){
     r.decisions=0;
@@ -53,16 +54,41 @@ function start(r,now,rng){
 function freshRoom(room){
   return {...room,seats:room.seats.map(seat=>({...seat,seen:new Set(seat.seen)}))};
 }
+function validSavedGame(game,seatCount){
+  if(game==null)return true;
+  return (Object.hasOwn(timers,game.phase)||game.phase==='finished')&&
+    Array.isArray(game.players)&&game.players.length===seatCount&&
+    game.players.every(player=>Array.isArray(player?.hand)&&Array.isArray(player.cards))&&
+    Number.isInteger(game.active)&&game.active>=0&&game.active<seatCount&&
+    [game.map?.tiles,game.map?.vertices,game.map?.edges,game.map?.ports,
+      game.deck,game.offers,game.prices,game.freight].every(Array.isArray)&&
+    game.rules&&game.routes&&game.buildings&&game.awards;
+}
 function openStore(directory,initialTime){
   const rooms=new Map();
+  const unreadable=new Set();
   const filename=code=>join(directory,code+'.json');
   if(directory){
     mkdirSync(directory,{recursive:true,mode:0o700});
     for(const file of readdirSync(directory)){
       if(!/^[A-F0-9]{6}\.json$/.test(file))continue;
-      const code=file.slice(0,6),room=JSON.parse(readFileSync(filename(code),'utf8'));
-      if(room.code!==code||!Array.isArray(room.seats))throw Error('Partida guardada inválida: '+file);
-      if(initialTime-room.last>retention){unlinkSync(filename(code));continue;}
+      const code=file.slice(0,6);
+      const saved=readFileSync(filename(code),'utf8');
+      let room;
+      try{
+        room=JSON.parse(saved);
+      }catch(error){
+        if(!(error instanceof SyntaxError))throw error;
+      }
+      if(room?.code!==code||!Number.isFinite(room.last)||!Array.isArray(room.seats)||
+        room.seats.length===0||room.seats.some(seat=>!seat||typeof seat.token!=='string'||
+          (seat.seen!==undefined&&!Array.isArray(seat.seen)))||
+        !validSavedGame(room.game,room.seats.length)){
+        unreadable.add(code);
+        console.error('Sala inválida conservada para recuperación:',file);
+        continue;
+      }
+      if(expired(room,initialTime)){unlinkSync(filename(code));continue;}
       for(const seat of room.seats){
         seat.seen=new Set(seat.seen);
         seat.last=0;
@@ -72,11 +98,10 @@ function openStore(directory,initialTime){
     }
   }
   function commit(room){
-    room.savedAt=room.last;
     if(directory){
       const target=filename(room.code),temp=target+'.tmp';
       try{
-        writeFileSync(temp,JSON.stringify(room,(_,value)=>value instanceof Set?[...value]:value),
+        writeFileSync(temp,JSON.stringify({...room,savedAt:room.last},(_,value)=>value instanceof Set?[...value]:value),
           {mode:0o600,flush:true});
         renameSync(temp,target);
       }catch(cause){
@@ -84,23 +109,24 @@ function openStore(directory,initialTime){
         throw Object.assign(Error('No se pudo guardar la jugada. Vuelve a intentarlo.'),{status:503});
       }
     }
+    room.savedAt=room.last;
     rooms.set(room.code,room);
   }
   function remove(code){
     if(directory)unlinkSync(filename(code));
     rooms.delete(code);
   }
-  return {rooms,commit,remove};
+  return {rooms,commit,remove,hasCode:code=>rooms.has(code)||unreadable.has(code)};
 }
 
 export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickMs=250}={}){
-  const {rooms,commit,remove}=openStore(dataDirectory,now());
+  const {rooms,commit,remove,hasCode}=openStore(dataDirectory,now());
   const connected=(r,time)=>r.seats.some(seat=>!seat.bot&&seat.last>0&&time-seat.last<onlineGrace);
   function tick(){
     const time=now();
     for(const [code,room] of rooms){
       try{
-        if(time-room.last>retention){remove(code);continue;}
+        if(expired(room,time)){remove(code);continue;}
         const s=room.game;
         if(!s||s.winner!==null||time<room.next||!connected(room,time))continue;
         const auto=i=>room.seats[i].bot||room.seats[i].missed>=2
@@ -108,16 +134,16 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         let player,intent,timedOut=false;
         if(s.phase==='discard'){
           player=s.discard.findIndex((n,i)=>n&&(auto(i)||time>=room.deadline));
-          if(player>=0)intent=automatic(s,player);
+          if(player>=0)intent=automatic(s,player,0,time);
         }else{
           const response=botOfferResponse(s,auto,time);
           player=response?.player??s.active;
           if(response)intent=response.intent;
           else if(auto(player)){
-            if(time>=room.deadline||!awaitingBotTrade(s,time))intent=automatic(s,player,room.decisions);
+            if(time>=room.deadline||!awaitingBotTrade(s,time))intent=automatic(s,player,room.decisions,time);
           }else if(time>=room.deadline){
             timedOut=true;
-            intent=s.phase==='build'?{type:'end'}:automatic(s,player);
+            intent=s.phase==='build'?{type:'end'}:automatic(s,player,0,time);
           }
         }
         if(intent){
@@ -149,24 +175,25 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         rules.botLevel=normalizeBotLevel(settings?.botLevel);
         rules.format=normalizeFormat(settings?.format);
         let code;
-        do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
+        do{code=randomBytes(3).toString('hex').toUpperCase();}while(hasCode(code));
         const seat=makeSeat(name,time,color,avatar);
         const room={code,size:size===3?3:4,rules,seats:[seat],last:time,seq:0};
         if(solo)start(room,time,rng);
         commit(room);
-        return json(res,200,{token:seat.token,room:view(room,0)});
+        return json(res,200,{token:seat.token,room:view(room,0,time)});
       }
       if(req.method==='POST'&&path==='/api/join'){
         const {name,code,color,avatar}=await input(req);
         const old=rooms.get(String(code).toUpperCase());
-        if(!old||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
+        const time=now();
+        if(!old||expired(old,time)||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
         const room=freshRoom(old);
-        const seat=makeSeat(name,now(),color,avatar);
+        const seat=makeSeat(name,time,color,avatar);
         room.seats.push(seat);
         room.last=seat.last;
         room.seq++;
         commit(room);
-        return json(res,200,{token:seat.token,room:view(room,room.seats.length-1)});
+        return json(res,200,{token:seat.token,room:view(room,room.seats.length-1,time)});
       }
       const match=/^\/api\/room\/([A-F0-9]{6})(\/action)?$/.exec(path);
       if(!match)return json(res,404,{error:'Página desconocida.'});
@@ -176,8 +203,8 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       const a=writing?await input(req):null;
       const old=rooms.get(match[1]);
       const p=old?.seats.findIndex(seat=>!seat.bot&&seat.token===req.headers.authorization)??-1;
-      if(p<0)return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const time=now();
+      if(p<0||expired(old,time))return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const wasEmpty=!connected(old,time);
       const room=writing||wasEmpty?freshRoom(old):old;
       const seat=room.seats[p];
@@ -193,10 +220,10 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       }
       if(reading){
         if(dataDirectory&&time-(room.savedAt??0)>3600000)commit(room);
-        return json(res,200,view(room,p));
+        return json(res,200,view(room,p,time));
       }
       if(typeof a.key!=='string'||!a.key||a.key.length>80)throw Error('Identificador de acción inválido.');
-      if(seat.seen.has(a.key))return json(res,200,view(room,p));
+      if(seat.seen.has(a.key))return json(res,200,view(room,p,time));
       if(a.expected&&room.game&&['turn','phase','step'].some(key=>a.expected[key]!==room.game[key])){
         return json(res,409,{error:'El turno cambió. Revisa la mesa antes de repetir la jugada.'});
       }
@@ -211,7 +238,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       accepted.seen.add(a.key);
       if(accepted.seen.size>512)accepted.seen.delete(accepted.seen.values().next().value);
       commit(next);
-      return json(res,200,view(next,p));
+      return json(res,200,view(next,p,time));
     }catch(error){
       return json(res,error.status??400,{error:error.message});
     }

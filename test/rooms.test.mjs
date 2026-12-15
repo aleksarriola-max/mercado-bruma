@@ -157,3 +157,80 @@ test('Una sala privada llega a una victoria y conserva asientos y acciones al re
   assert.equal(after.room.game.winner,game.winner);
   assert.equal(after.room.game.phase,'finished');
 });
+
+test('Una sala ilegible se conserva y las demás se recuperan al arrancar',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-recovery-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const options={dataDirectory:directory,tickMs:0};
+  const host=await call(createMercadoServer(options),'/api/create',{name:'Luz',size:3});
+  const code=host.room.code;
+  const damaged=join(directory,code==='AAAAAA'?'BBBBBB.json':'AAAAAA.json');
+  await writeFile(damaged,'{"interrumpido":');
+  const restarted=createMercadoServer(options);
+  const recovered=await call(restarted,'/api/room/'+code,undefined,host.token);
+  assert.equal(recovered.status,200);
+  assert.equal(recovered.room.code,code);
+  assert.equal(await readFile(damaged,'utf8'),'{"interrumpido":');
+});
+
+test('Una invitación y un asiento caducan aunque todavía no haya pasado el limpiador',async ()=>{
+  let time=1_850_000_000_000;
+  const server=createMercadoServer({tickMs:0,now:()=>time});
+  const host=await call(server,'/api/create',{name:'Luz',size:3});
+  const code=host.room.code;
+  time+=7*24*3600*1000+1;
+  assert.equal((await call(server,'/api/join',{name:'Sol',code})).status,400);
+  assert.equal((await call(server,'/api/room/'+code,undefined,host.token)).status,401);
+});
+
+
+test('Un archivo con una partida incompleta queda aislado de las salas sanas',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-game-recovery-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const options={dataDirectory:directory,tickMs:0};
+  const server=createMercadoServer(options);
+  const healthy=await call(server,'/api/create',{name:'Luz',size:3});
+  const damaged=await call(server,'/api/create',{name:'Sol',size:3});
+  const path=join(directory,damaged.room.code+'.json');
+  const saved=JSON.parse(await readFile(path,'utf8'));
+  saved.game={phase:'build'};
+  const content=JSON.stringify(saved);
+  await writeFile(path,content);
+
+  const restarted=createMercadoServer(options);
+  assert.equal((await call(restarted,'/api/room/'+healthy.room.code,undefined,healthy.token)).status,200);
+  assert.equal((await call(restarted,'/api/room/'+damaged.room.code,undefined,damaged.token)).status,401);
+  assert.equal(await readFile(path,'utf8'),content);
+});
+
+test('Una oferta restaurada vence según el reloj de la sala',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-reloj-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const {game,seats,rng}=routeTable();
+  game.players[0].hand[0]=2;
+  game.players[1].hand[1]=2;
+  const code='AB1234',path='/api/room/'+code;
+  let time=1_850_000_000_000;
+  const options={dataDirectory:directory,now:()=>time,rng,tickMs:0};
+  await writeFile(join(directory,code+'.json'),JSON.stringify({game,seats,code,last:time,seq:0}));
+  const service=createMercadoServer(options);
+  const proposed=await call(service,path+'/action',{
+    type:'offer',to:1,give:[1,0,0,0,0,0],get:[0,1,0,0,0,0],key:'ofrecer-madera'
+  },seats[0].token);
+  assert.equal(proposed.status,200);
+  const [offer]=proposed.room.game.offers;
+  assert.equal(offer.until,time+45000);
+  time=offer.until-1;
+  const restarted=createMercadoServer(options);
+  const before=await call(restarted,path,undefined,seats[1].token);
+  assert.deepEqual(before.room.game.offers,[offer]);
+  assert.equal(before.room.seats[1].online,true);
+  time=offer.until;
+  const expired=await call(restarted,path,undefined,seats[1].token);
+  assert.deepEqual(expired.room.game.offers,[]);
+  const rejected=await call(restarted,path+'/action',{type:'accept',id:offer.id,key:'aceptar-tarde'},seats[1].token);
+  assert.equal(rejected.status,400);
+  const after=await call(restarted,path,undefined,seats[1].token);
+  assert.equal(after.room.seq,proposed.room.seq);
+  assert.deepEqual(after.room.game.players[1].hand,before.room.game.players[1].hand);
+});
