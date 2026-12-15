@@ -1,6 +1,7 @@
 // Map coordinates stay authoritative for graphics, keyboard controls and game actions.
 const height=0.40;
 const seaLevel=-0.04;
+const dragonFlightMs=1500;
 const seatColors=[0xe98568,0x8eca9c,0xf0c769,0xb6a9ed];
 const landColors=[0x5c8060,0xc4a05f,0x96ae74,0xb77b5d,0x788a8e,0xc8ad82];
 const clampBoard=(value,min,max)=>Math.min(max,Math.max(min,value));
@@ -405,7 +406,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     }
     if(guarded>=0){
       const [x,z]=layout.centers[guarded];
-      const progress=dragonFlight&&!motion.matches?clampBoard((time-dragonFlight.start)/1500,0,1):1;
+      const progress=dragonFlight&&!motion.matches?clampBoard((time-dragonFlight.start)/dragonFlightMs,0,1):1;
       const glide=1-(1-progress)**2;
       const [fromX,fromZ]=dragonFlight?.from??[x,z];
       const lift=Math.sin(progress*Math.PI)**1.15;
@@ -492,12 +493,14 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
         zoom=1;
       }
     }
+    let dragonLandingDelay=0;
     if(guarded!==game.auditor){
       const from=layout.centers[guarded];
       const to=layout.centers[game.auditor];
       dragonFlight=from&&to&&change?.auditor&&!motion.matches?{
         from,start:performance.now(),heading:Math.atan2(to[0]-from[0],to[1]-from[1])
       }:null;
+      if(dragonFlight)dragonLandingDelay=dragonFlightMs/1000;
       guarded=game.auditor;
     }
     dragon.visible=dragonShadow.visible=guarded>=0;
@@ -540,6 +543,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     });
     host.addEventListener('lostpointercapture',()=>{drag=null;});
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
+    return dragonLandingDelay;
   }
   return {mount,controls,detach:releaseStage,dispose(){
     releaseStage();

@@ -124,13 +124,14 @@ function drawIsland(change){
   const g=room.game;
   host.querySelector('.island-markers').replaceChildren();
   const currentPreview=preview&&g.moves[preview.type]?.includes(preview.at)?preview:null;
-  scene3D.mount(host,g,islandMarkers(host,g),currentPreview,change);
+  const dragonLandingDelay=scene3D.mount(host,g,islandMarkers(host,g),currentPreview,change);
   const cameraControls=app.querySelector('.camera-orbit');
   if(cameraControls)cameraControls.hidden=false;
   const toggle=app.querySelector('[data-local=map-style]');
   if(toggle)toggle.textContent='Mapa ilustrado';
   const flat=app.querySelector('[data-local=camera]');
   if(flat)flat.hidden=true;
+  return dragonLandingDelay;
 }
 function tell(message){
   $('#toast').textContent=message;clearTimeout(toastTimer);
@@ -188,7 +189,11 @@ function receive(next){
           text:gains?'Recibiste '+gains+'.':'No recibiste materiales con esta tirada.'};
       }
     }
-    room=next;recordResult(next);render(motion);playMotion(motion,next.game);sound.play(motion);
+    room=next;
+    recordResult(next);
+    const dragonLandingDelay=render(motion);
+    playMotion(motion,next.game);
+    sound.play(motion,dragonLandingDelay);
     syncCardReveal();
   }else room=next;
 }
@@ -747,7 +752,7 @@ function render(change){
   const control=app.contains(focused)&&focused?.closest('.board-pane,.turn-guide')?focused.dataset:null;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
-  drawIsland(change);
+  const dragonLandingDelay=drawIsland(change);
   if(selector)activeMapTarget(selector)?.focus();
   else if(control&&!dialog.open){
     const {act:turnControl,local:tool}=control;
@@ -756,6 +761,7 @@ function render(change){
     sameControl?.focus({preventScroll:true});
   }
   clock();
+  return dragonLandingDelay;
 }
 const inputBundle=(prefix,values=[])=>[...goods,...(room?.game?.bank?[]:['Monedas'])].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
 const selectGoods=(name,bank)=>`<select name="${name}" required><option value="">Elige un material</option>${goods.map((g,i)=>`<option value="${i}">${g}${bank?' · quedan '+bank[i]:''}</option>`).join('')}</select>`;

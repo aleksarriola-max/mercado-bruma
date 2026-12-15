@@ -51,3 +51,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Tras una tirada observada en directo, el jugador recibe una explicación de su resultado. Un acceso junto a los dados lleva al comercio de su modalidad. El aviso permanece durante las operaciones del mismo turno.
 - **Evidencia.** Chromium con movimiento reducido, a 320 y 1440 px en Reserva clásica y a 390 y 1440 px en Mercado. Antes había 0 avisos y 0 accesos directos en los cuatro casos. Después se comprobó el aviso, el foco del panel y un canje o una venta. [Comparativa de modalidades](auditoria/primera-tirada.webp)
 - **Pendiente.** Observar dónde mira primero una persona nueva al tirar. El siguiente ciclo puede avanzar con la señal sonora del Dragón vigía.
+
+## Ciclo 4 · Sonido del Dragón vigía
+
+- **Situación inicial.** El vuelo terminaba sin una señal audible. La prueba de audio observó cero tonos al mover el dragón con efectos activos.
+- **Criterio.** Dar al aterrizaje un golpe grave de dos tonos. En 3D debe coincidir con el final del vuelo. En el mapa ilustrado y con movimiento reducido debe acompañar la aparición inmediata. Respetar el ajuste de efectos y mantener silencio al recargar.
+- **Evidencia.** La prueba automatizada comprueba el momento del sonido, silencio con efectos desactivados o pestaña oculta y ausencia de sonido sin una jugada. Chromium a 390 px registró tonos programados a 1,50 y 1,56 segundos en 3D, y a 0,015 y 0,075 segundos con movimiento reducido. Ambos casos registraron cero tonos al recargar.
+- **Pendiente.** Escuchar el volumen y el timbre con jugadores en teléfonos y altavoces físicos. El próximo ciclo puede revisar cómo se indica la región bloqueada sin depender del color.
