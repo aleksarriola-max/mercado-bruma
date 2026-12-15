@@ -157,3 +157,18 @@ test('Una sala privada llega a una victoria y conserva asientos y acciones al re
   assert.equal(after.room.game.winner,game.winner);
   assert.equal(after.room.game.phase,'finished');
 });
+
+test('Una sala ilegible se conserva y las demás se recuperan al arrancar',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-recovery-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const options={dataDirectory:directory,tickMs:0};
+  const host=await call(createMercadoServer(options),'/api/create',{name:'Luz',size:3});
+  const code=host.room.code;
+  const damaged=join(directory,code==='AAAAAA'?'BBBBBB.json':'AAAAAA.json');
+  await writeFile(damaged,'{"interrumpido":');
+  const restarted=createMercadoServer(options);
+  const recovered=await call(restarted,'/api/room/'+code,undefined,host.token);
+  assert.equal(recovered.status,200);
+  assert.equal(recovered.room.code,code);
+  assert.equal(await readFile(damaged,'utf8'),'{"interrumpido":');
+});
