@@ -93,3 +93,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Anunciar el cierre de la revisión cuando la sala haya avanzado durante el corte. Si se recupera el mismo paso, conservar la selección sin mostrar ese aviso.
 - **Evidencia.** En Chromium a 390 px, se seleccionó un cruce de una sala privada de tres asientos y se interrumpió la red del navegador. Una reconexión sin jugadas conservó la revisión. Tras un segundo corte, se adelantó 46 segundos el reloj de prueba del servidor por encima de los 45 disponibles para el puesto inicial. Se comprobó que el servidor aplicó una sola acción automática y pasó a la elección de ruta. Al reconectar se retiró Confirmar y apareció el aviso con `role="status"`. Antes, el mismo escenario dejaba vacío el aviso. Pasaron las 43 pruebas y la compilación estática. [Captura del aviso](auditoria/aviso-reconexion.webp)
 - **Pendiente.** Comprobar con lector de pantalla el anuncio y el recorrido de teclado hacia el siguiente tramo.
+
+## Ciclo 10 · Continuar con teclado tras reconectar
+
+- **Situación inicial.** Si el reloj cerraba una revisión con el foco en Confirmar, el navegador lo devolvía al cuerpo de la página. La nueva lista quedaba disponible, pero había que buscarla otra vez con Tab.
+- **Criterio.** Si el foco se pierde al cerrar la revisión y hay una lista de colocación disponible, enfocarla al reconectar. Si el foco está en otro control, respetarlo.
+- **Evidencia.** Chromium a 390 px, tres asientos privados y reloj de prueba adelantado 46 segundos durante el corte de red. Antes el foco quedaba en `BODY`. Después pasó a «Elegir tramo por lista». Flecha abajo seleccionó un tramo, llevó el foco a Confirmar y Enter guardó la ruta. Se verificó en el árbol de accesibilidad que el aviso tiene rol de estado. [Captura del foco](auditoria/foco-reconexion.webp)
+- **Pendiente.** Escuchar el aviso en un lector de pantalla y comprobar el recorrido en un dispositivo físico.

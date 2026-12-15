@@ -1190,9 +1190,13 @@ async function poll(){
     const next=await request('room/'+current.code,undefined,current);
     if(session===current){
       const interruptedPreview=connectionLost&&preview;
+      const reviewHadFocus=interruptedPreview&&document.activeElement?.closest('.placement-review');
       showConnection(false);
       receive(next);
       if(interruptedPreview&&!preview){
+        if(reviewHadFocus&&document.activeElement===document.body){
+          app.querySelector('[name=crossing],[name=route-choice]')?.focus();
+        }
         tell('La partida avanzó mientras estabas sin conexión. Se cerró la revisión de construcción.');
       }
     }
