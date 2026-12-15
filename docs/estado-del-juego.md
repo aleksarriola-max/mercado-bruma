@@ -121,3 +121,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Calcular y verificar el vencimiento con la misma hora que usa la sala. Tras reiniciar, la oferta debe aparecer un milisegundo antes del límite y desaparecer en el límite. Intentar aceptarla en ese momento debe dejar intactos la mano y el número de jugadas.
 - **Evidencia.** `node --test --test-isolation=none --test-name-pattern='Una oferta restaurada' test/rooms.test.mjs` pasó con un reloj controlado. La prueba crea una oferta, arranca otro servidor a partir de la partida guardada y verifica visibilidad, presencia y rechazo al vencer. Se conservaron los vencimientos absolutos en los archivos de partida.
 - **Pendiente.** Verificar el guardado y el reintento ante un fallo de escritura del servidor.
+
+## Ciclo 14 · Reintentar una obra si falla el guardado de la sala
+
+- **Situación inicial.** Al fallar una escritura del servidor, la sala devolvía HTTP 503. El navegador repetía la petición de inmediato y luego indicaba que se había cortado la conexión.
+- **Criterio.** Explicar el fallo de guardado y conservar la revisión. Tras recuperar la escritura, guardar la jugada una sola vez, incluso si se vuelve a enviar su identificador después de reiniciar.
+- **Evidencia.** En un directorio temporal, se creó un directorio con el nombre del archivo provisional para provocar un fallo real de escritura. La regresión comprueba el error, que la partida en memoria y en disco siga en el mismo paso, que se pueda reintentar y que reenviar el identificador tras reiniciar devuelva la misma secuencia. En Chromium a 390 px, Confirmar conservó el foco y Enter guardó un solo puesto tras retirar el obstáculo. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/fallo-guardado.webp)
+- **Pendiente.** Probar el caso inverso en el que el guardado sí termina y se pierde la respuesta antes de llegar al navegador.

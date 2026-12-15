@@ -106,7 +106,7 @@ function openStore(directory,initialTime){
         renameSync(temp,target);
       }catch(cause){
         console.error('No se pudo guardar la sala',room.code,cause.message);
-        throw Object.assign(Error('No se pudo guardar la jugada. Vuelve a intentarlo.'),{status:503});
+        throw Object.assign(Error('No se pudo guardar la jugada. Vuelve a intentarlo.'),{status:503,publicCode:'room-save-failed'});
       }
     }
     room.savedAt=room.last;
@@ -240,7 +240,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       commit(next);
       return json(res,200,view(next,p,time));
     }catch(error){
-      return json(res,error.status??400,{error:error.message});
+      return json(res,error.status??400,{error:error.message,code:error.publicCode});
     }
   });
   if(tickMs>0){

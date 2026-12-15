@@ -159,14 +159,14 @@ async function request(path,body,current=session){
     ...(body?{'Content-Type':'application/json'}:{}),...(current?{Authorization:current.token}:{})},body:body?JSON.stringify(body):undefined});
   if(!res.ok){
     const data=await res.json().catch(()=>null);
-    throw Object.assign(Error(data?.error??'El servidor no respondió. Vuelve a intentarlo.'),{status:res.status});
+    throw Object.assign(Error(data?.error??'El servidor no respondió. Vuelve a intentarlo.'),{status:res.status,code:data?.code});
   }
   return res.json();
 }
 async function sendAction(current,body){
   const path='room/'+current.code+'/action';
   try{return await request(path,body,current);}catch(error){
-    if(localMode||(error.status&&error.status<500)||session!==current)throw error;
+    if(localMode||error.code==='room-save-failed'||(error.status&&error.status<500)||session!==current)throw error;
     showConnection(true);
     return request(path,body,current);
   }
@@ -230,7 +230,10 @@ async function action(a){
     return true;
   }catch(e){
     if(session===current){
-      if(!localMode&&(!e.status||e.status>=500)){
+      if(e.code==='room-save-failed'){
+        showConnection(false);
+        tell(e.message);
+      }else if(!localMode&&(!e.status||e.status>=500)){
         showConnection(true);
         tell('Se cortó la conexión. La mesa se actualizará al volver.');
       }else tell(e.message);

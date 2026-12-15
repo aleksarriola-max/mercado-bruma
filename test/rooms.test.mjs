@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Readable} from 'node:stream';
-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apply,automatic,canShip,cost,create,freightRouteAccess,points} from '../engine.mjs';
@@ -233,4 +233,40 @@ test('Una oferta restaurada vence según el reloj de la sala',async t=>{
   const after=await call(restarted,path,undefined,seats[1].token);
   assert.equal(after.room.seq,proposed.room.seq);
   assert.deepEqual(after.room.game.players[1].hand,before.room.game.players[1].hand);
+});
+
+test('Una construcción rechazada por el guardado se puede reintentar una sola vez',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-reintento-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const time=1_850_000_000_000;
+  const {game,seats,rng}=routeTable();
+  const options={dataDirectory:directory,now:()=>time,rng,tickMs:0};
+  const code='AB1234',path='/api/room/'+code,token=seats[0].token;
+  const filename=join(directory,code+'.json');
+  await writeFile(filename,JSON.stringify({game,seats,code,last:time,seq:0}));
+  const service=createMercadoServer(options);
+  const opened=await call(service,path,undefined,token);
+  const original=await readFile(filename,'utf8');
+  const intent={type:'route',at:77,key:'conectar-ruta'};
+  await mkdir(filename+'.tmp');
+
+  const failed=await call(service,path+'/action',intent,token);
+  assert.equal(failed.status,503);
+  assert.equal(failed.code,'room-save-failed');
+  assert.equal(await readFile(filename,'utf8'),original);
+  const unchanged=await call(service,path,undefined,token);
+  assert.equal(unchanged.room.seq,opened.room.seq);
+  assert.equal(unchanged.room.game.routes[intent.at],undefined);
+
+  await rm(filename+'.tmp',{recursive:true});
+  const recovered=await call(service,path+'/action',intent,token);
+  assert.equal(recovered.status,200);
+  assert.equal(recovered.room.seq,opened.room.seq+1);
+  assert.equal(recovered.room.game.routes[intent.at],0);
+
+  const restarted=createMercadoServer(options);
+  const repeated=await call(restarted,path+'/action',intent,token);
+  assert.equal(repeated.status,200);
+  assert.equal(repeated.room.seq,recovered.room.seq);
+  assert.equal(repeated.room.game.routes[intent.at],0);
 });
