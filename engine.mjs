@@ -197,6 +197,16 @@ function addIslands(map,rng){
 }
 export const charted=(s,t)=>!s.map.tiles[t]?.island||(s.map.lanes??[]).some((lane,i)=>lane.tile===t&&s.fleets?.[i]!==undefined);
 export const defaultRules = {balanced:true,opening:true,friendly:true,pity:true,contracts:true,classic:false};
+export function freightRoute(map,round){
+  const ports=map.ports.filter(port=>port.g===-1&&port.island===undefined);
+  const port=ports[(round/2-1)%ports.length];
+  const {a,b,tiles}=map.edges[port.e];
+  const coast=map.tiles[tiles[0]];
+  const candidates=map.tiles.flatMap((tile,id)=>!tile.island&&tile.g>=0&&!tile.vs.includes(a)&&!tile.vs.includes(b)
+    ?[{id,distance:Math.hypot(tile.x-coast.x,tile.y-coast.y)}]:[]);
+  candidates.sort((a,b)=>a.distance-b.distance||a.id-b.id);
+  return {origin:candidates[0].id,port:port.e};
+}
 function freight(rng,map,round,fleets){
   const products=shuffle(goods.map((_,i)=>i),rng).slice(0,2);
   return products.map((randomGood,i)=>{
@@ -207,10 +217,32 @@ function freight(rng,map,round,fleets){
     const cargo=empty();
     cargo[g]=lane?2:3;
     cargo[secondary]=1;
-    return {g,cargo,owner:null,...(lane?{destination:lane.tile,reward:4}:{reward:2})};
+    if(lane)return {g,cargo,owner:null,destination:lane.tile,reward:4};
+    const route=i===0&&round%2===0?freightRoute(map,round):null;
+    return {g,cargo,owner:null,...(route?{route,reward:4}:{reward:2})};
   });
 }
+export function freightRouteAccess(s,p,{origin,port}){
+  const starts=s.map.tiles[origin].vs.filter(v=>s.buildings[v]?.p===p);
+  const docks=ends(s,port).filter(v=>s.buildings[v]?.p===p);
+  if(!starts.length)return 'origin';
+  if(!docks.length)return 'port';
+  const visited=new Set(starts);
+  for(const v of visited){
+    if(docks.includes(v))return 'ready';
+    for(const edge of s.map.vertices[v].edges){
+      if(s.routes[edge]!==p)continue;
+      const next=neighbor(s,edge,v);
+      if(!s.buildings[next]||s.buildings[next].p===p)visited.add(next);
+    }
+  }
+  return 'route';
+}
 export function exportPort(s,p,contract){
+  if(contract.route){
+    return freightRouteAccess(s,p,contract.route)==='ready'
+      ?s.map.ports.find(port=>port.e===contract.route.port):undefined;
+  }
   return s.map.ports.find(port=>{
     if(!ends(s,port.e).some(v=>s.buildings[v]?.p===p))return false;
     if(contract.destination!==undefined){

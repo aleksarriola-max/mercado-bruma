@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Readable} from 'node:stream';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {automatic} from '../engine.mjs';
+import {apply,automatic,canShip,cost,create,freightRouteAccess,points} from '../engine.mjs';
 import {createMercadoServer} from '../server.mjs';
+import {roomView} from '../view.mjs';
 
 function call(server,url,body,authorization){
   return new Promise(resolve=>{
@@ -20,6 +21,83 @@ function call(server,url,body,authorization){
     });
   });
 }
+
+function routeTable(){
+  let seed=73;
+  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+  const seats=['Luz','Sol','Nico'].map((name,i)=>({name,token:'seat-'+i,seen:[]}));
+  const opening=create(seats.map(({name})=>({name})),rng);
+  opening.phase='build';
+  opening.turn=seats.length-1;
+  const preview=roomView({game:opening,seats},0).game.nextFreightRoute;
+  const game=apply(opening,opening.active,{type:'end'},rng);
+  const contract=game.freight[0];
+  assert.deepEqual(contract.route,preview);
+  assert.deepEqual(contract.route,{origin:14,port:76});
+  game.active=0;
+  game.phase='build';
+  game.buildings={47:{p:0,level:1},59:{p:0,level:1}};
+  game.routes={61:0};
+  game.players[0].hand=contract.cargo.map((amount,i)=>amount+(cost.route[i]??0));
+  return {rng,game,seats};
+}
+
+test('Un contrato de ruta exige ambos puestos y una conexión propia sin cortes',()=>{
+  const {game,rng}=routeTable();
+  const {route}=game.freight[0];
+  assert.equal(freightRouteAccess({...game,buildings:{}},0,route),'origin');
+  assert.equal(freightRouteAccess({...game,buildings:{47:game.buildings[47]}},0,route),'port');
+  for(const routes of [game.routes,{...game.routes,77:1}]){
+    const blocked={...game,routes};
+    assert.equal(freightRouteAccess(blocked,0,route),'route');
+    assert.equal(canShip(blocked,0,0),false);
+    assert.throws(()=>apply(blocked,0,{type:'ship',at:0},rng),/puerto habilitado/);
+  }
+  const connected=apply(game,0,{type:'route',at:77},rng);
+  const rivalPost={...connected,buildings:{...connected.buildings,48:{p:1,level:1}}};
+  assert.equal(canShip(rivalPost,0,0),false);
+  assert.equal(canShip(connected,0,0),true);
+  const delivered=apply(connected,0,{type:'ship',at:0},rng);
+  assert.equal(delivered.lastTrade.port,route.port);
+  assert.equal(points(delivered,0),points(connected,0)+1);
+  assert.deepEqual(delivered.players[0].hand,[0,0,0,0,0,4]);
+});
+
+test('La mesa local restaura una ruta incompleta y guarda el embarque al conectarla',async t=>{
+  const {game,seats}=routeTable();
+  const data=new Map([['mercado-bot-table-v2',JSON.stringify({game,seats,code:'LOCAL',seq:0})]]);
+  const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)
+  }});
+  t.after(()=>storage?Object.defineProperty(globalThis,'localStorage',storage):delete globalThis.localStorage);
+  const {localRequest}=await import('../local.mjs?route-contract');
+  const path='room/LOCAL/action';
+  assert.equal(localRequest('checkpoint').room.game.shipmentRoute[0],'route');
+  assert.throws(()=>localRequest(path,{type:'ship',at:0}),/puerto habilitado/);
+  assert.equal(localRequest(path,{type:'route',at:77}).game.shipments[0],true);
+  assert.equal(localRequest(path,{type:'ship',at:0}).game.freight[0].owner,0);
+  assert.equal(JSON.parse(data.get('mercado-bot-table-v2')).game.players[0].deliveries,1);
+});
+
+test('La sala privada valida la ruta y conserva el embarque al reconectar',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-route-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const {game,seats}=routeTable();
+  const code='AB1234',last=1_850_000_000_000;
+  const options={dataDirectory:directory,now:()=>last,tickMs:0};
+  await writeFile(join(directory,code+'.json'),JSON.stringify({game,seats,code,last,seq:0}));
+  const service=createMercadoServer(options);
+  const path='/api/room/'+code, action=path+'/action', token=seats[0].token;
+  const ship={type:'ship',at:0,key:'deliver'};
+  assert.equal((await call(service,path,undefined,token)).room.game.shipmentRoute[0],'route');
+  assert.equal((await call(service,action,ship,token)).status,400);
+  assert.equal((await call(service,action,{type:'route',at:77,key:'connect'},token)).room.game.shipments[0],true);
+  assert.equal((await call(service,action,ship,token)).room.game.freight[0].owner,0);
+  const restored=await call(createMercadoServer(options),path,undefined,seats[1].token);
+  assert.equal(restored.room.game.lastTrade.port,game.freight[0].route.port);
+  assert.equal(restored.room.game.players[0].deliveries,1);
+});
 
 test('Una sala privada llega a una victoria y conserva asientos y acciones al reiniciar',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'mercado-rooms-'));
