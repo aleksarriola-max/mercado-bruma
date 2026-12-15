@@ -47,7 +47,7 @@ function mark(selector,name){
   return element;
 }
 
-function sendCargo(tile,delay){
+function sendCargo(tile,delay,amount){
   const type=tile?.dataset.gather;
   if(type===undefined||type==='')return;
   const destination=document.querySelector(`[data-cargo="${type}"]`);
@@ -58,7 +58,8 @@ function sendCargo(tile,delay){
   chip.className='fx-cargo';
   chip.style.left=from.x+'px';
   chip.style.top=from.y+'px';
-  chip.textContent=destination.querySelector('.good').textContent;
+  chip.textContent=destination.querySelector('.good').textContent+' +'+amount;
+  chip.setAttribute('aria-hidden','true');
   document.querySelector('#effects').append(chip);
   const animation=chip.animate([
     {opacity:0,transform:'translate(-50%,-50%) scale(.3)'},
@@ -70,17 +71,27 @@ function sendCargo(tile,delay){
 }
 
 export function playMotion(change,game){
-  if(!change||reduced())return;
+  if(!change)return;
+  if(change.rolled){
+    game.production.forEach(id=>document.querySelectorAll(`[data-region="${id}"]`).forEach(tile=>tile.classList.add('yield-highlight')));
+  }
+  if(reduced())return;
   if(change.rolled){
     document.querySelectorAll('.die').forEach((e,i)=>{
       e.classList.add('dice-tumble');
       e.style.setProperty('--offset',i*105+'ms');
     });
+    const sent=new Set();
     game.production.forEach((id,i)=>{
-      const tile=mark(`[data-region="${id}"]`,'producing');
-      if(tile)tile.style.setProperty('--offset',340+i*85+'ms');
-      burst(tile,{delay:400+i*85,count:7,range:39,color:'#ffe5a3'});
-      sendCargo(tile,490+i*95);
+      const tile=[...document.querySelectorAll(`[data-region="${id}"]`)].find(node=>node.getClientRects().length);
+      tile?.classList.add('producing');
+      if(tile)tile.style.setProperty('--offset',690+i*65+'ms');
+      burst(tile,{delay:750+i*65,count:7,range:39,color:'#ffe5a3'});
+      const type=tile?.dataset.gather;
+      if(change.cargo?.[type]>0&&!sent.has(type)){
+        sent.add(type);
+        sendCargo(tile,820+i*65,change.cargo[type]);
+      }
     });
   }
   for(const {i,delta} of change.prices){

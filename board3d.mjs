@@ -108,7 +108,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
   const shadowGeometry=own(new T.CircleGeometry(1,10));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stage,world,dynamic,layout,mapKey,piecesKey,projection=[];
-  let boats=[],effects=[],departure=null,victoryOrbit=null;
+  let boats=[],cargoBoat=null,effects=[],departure=null,victoryOrbit=null,productionFocus=null;
   let initialPolar=.76,angle=-.43,polar=initialPolar,zoom=1,animation=0,lastFrame=-Infinity;
   let width=0,depth=0,viewDirty=true;
   const vector=new T.Vector3();
@@ -215,15 +215,21 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       });
       world.add(instances);
     }
-    boats=[0,1].map(i=>{
+    boats=[0,1,2].map(i=>{
       const boat=new T.Group();
       mesh(T,cube,near[1],boat,0,.032,0,.25,.10,.61);
       mesh(T,cube,near[0],boat,0,.003,.06,.27,.035,.66);
       mesh(T,post,wood,boat,0,.25,0,.024,.50,.024);
       mesh(T,pine,near[2],boat,0,.24,.07,.19,.35,.25,Math.PI/2);
       world.add(boat);
+      if(i===2){
+        mesh(T,cube,wood,boat,-.065,.105,.12,.075,.075,.12);
+        mesh(T,cube,sand,boat,.06,.10,.15,.085,.065,.10);
+        boat.visible=false;
+        cargoBoat=boat;
+      }
       return {boat,offset:i*Math.PI+.42};
-    });
+    }).slice(0,2);
   }
 
   function seaTrail({from,to},material,parent){
@@ -316,6 +322,14 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       viewDirty=true;
       if(t===1)victoryOrbit=null;
     }
+    let focusScale=1;
+    if(productionFocus){
+      const elapsed=time-productionFocus.start;
+      const progress=clampBoard(elapsed/1300,0,1);
+      focusScale+=.12*Math.sin(Math.PI*progress)**2;
+      viewDirty=true;
+      if(progress===1)productionFocus=null;
+    }
     if(viewDirty){
       const dx=Math.sin(angle)*Math.sin(polar),dy=Math.cos(polar),dz=Math.cos(angle)*Math.sin(polar);
       camera.position.set(dx,targetY+dy,dz);
@@ -330,7 +344,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       }
       // Center the initial placement on the mainland while the islands are unavailable.
       const placing=stage.classList.contains('placing-post')&&width<600;
-      distance/=zoom*(placing?1.12:1);
+      distance/=zoom*focusScale*(placing?1.12:1);
       camera.position.set(dx*distance,targetY+dy*distance,dz*distance);
       camera.updateMatrixWorld();
     }
@@ -341,12 +355,15 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       boat.position.set(Math.cos(phase)*r,Math.sin(t*1.9+offset)*.027+.04,Math.sin(phase)*r);
       boat.rotation.set(Math.sin(t*1.5+offset)*.028,-phase,0);
     }
+    cargoBoat.visible=!!departure;
     if(departure){
       const {x,z,nx,nz}=departure.dock;
       const elapsed=clampBoard((time-departure.start)/2100,0,1);
-      boats[0].boat.position.set(x+nx*(.58+2.1*elapsed),.07,z+nz*(.58+2.1*elapsed));
-      boats[0].boat.rotation.set(0,Math.atan2(nx,nz),0);
-      if(elapsed===1)departure=null;
+      const travel=.42+2.6*elapsed**1.65;
+      cargoBoat.position.set(x+nx*travel,.07+Math.sin(elapsed*13)*.018,z+nz*travel);
+      cargoBoat.rotation.set(0,Math.atan2(nx,nz),Math.sin(elapsed*10)*.045);
+      cargoBoat.scale.setScalar(1-.75*clampBoard((elapsed-.81)/.19,0,1));
+      if(elapsed===1){departure=null;cargoBoat.visible=false;}
     }
     effects=effects.filter(effect=>{
       const p=motion.matches?1:clampBoard((time-effect.start)/510,0,1);
@@ -372,15 +389,17 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
   }
   const controls={
-    move(dx,dy){victoryOrbit=null;angle-=dx*.008;polar=clampBoard(polar-dy*.009,.12,1.06);viewDirty=true;repaint(performance.now());},
-    scale(delta){zoom=clampBoard(zoom+delta,.82,1.34);viewDirty=true;repaint(performance.now());},
-    reset(){victoryOrbit=null;angle=-.43;polar=initialPolar;zoom=1;viewDirty=true;repaint(performance.now());}
+    move(dx,dy){victoryOrbit=null;productionFocus=null;angle-=dx*.008;polar=clampBoard(polar-dy*.009,.12,1.06);viewDirty=true;repaint(performance.now());},
+    scale(delta){productionFocus=null;zoom=clampBoard(zoom+delta,.82,1.34);viewDirty=true;repaint(performance.now());},
+    reset(){victoryOrbit=null;productionFocus=null;angle=-.43;polar=initialPolar;zoom=1;viewDirty=true;repaint(performance.now());}
   };
   function onMotionChange(){
     if(!stage)return;
     if(motion.matches){
       victoryOrbit=null;
       departure=null;
+      productionFocus=null;
+      viewDirty=true;
     }
     repaint(performance.now());
     if(!motion.matches&&!animation)animation=requestAnimationFrame(frame);
@@ -391,6 +410,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(animation)cancelAnimationFrame(animation);
     animation=0;
     stage=null;
+    productionFocus=null;
   }
   function mount(host,game,markers,preview,change){
     releaseStage();
@@ -429,6 +449,15 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     host.classList.add('has-3d');
     observer.observe(host);
     resize();
+    const produced=game.production??[];
+    if(change?.rolled&&!change.victory&&!motion.matches&&!preview&&zoom===1&&produced.length>0&&produced.length<=3){
+      const regions=projection.filter(marker=>produced.includes(marker.region));
+      const points=regions.map(({x,y,z})=>vector.set(x,y,z).project(camera).clone());
+      const clustered=points.length===produced.length&&points.every(point=>
+        Math.abs(point.x)<.55&&Math.abs(point.y)<.55&&
+        points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
+      if(clustered)productionFocus={start:performance.now()+680};
+    }
     let drag=null;
     host.addEventListener('pointerdown',event=>{
       if(event.button!==0||event.target.closest('button'))return;

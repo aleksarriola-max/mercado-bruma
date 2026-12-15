@@ -454,14 +454,16 @@ function roll(s,p,rng){
     const amounts=demand.map(row=>row[g]);
     const total=amounts.reduce((a,b)=>a+b,0);
     if(s.bank&&total>s.bank[g]&&amounts.filter(Boolean).length>1)return false;
+    let distributed=0;
     amounts.forEach((n,i)=>{
       const amount=stockTake(s,s.players[i].hand,g,n);
+      distributed+=amount;
       if(s.harvest)s.harvest[g]+=amount;
       const stats=s.players[i].stats;
       if(stats)stats.produced+=amount;
       if(i===p)paid+=amount;
     });
-    return total>0;
+    return distributed>0;
   });
   s.production=producing.filter(id=>cleared[s.map.tiles[id].g]);
   if(!paid&&s.rules.pity)s.players[p].hand[5]++;
