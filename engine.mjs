@@ -15,6 +15,13 @@ export const objectives = [
   ['Tesorería','Reúne 12 monedas.'],
   ['Nueva frontera','Mantén cuatro edificios en el mapa.']
 ];
+export const actionCards={
+  audit:{name:'Auditoría',effect:'Mueve al Auditor. Si hay rivales elegibles junto a la región, elige a uno y toma al azar un material de su mano.'},
+  corner:{name:'Acaparamiento',effect:'Elige un material. Cada rival te entrega todas las unidades que tenga de ese material.'},
+  windfall:{name:'Bonanza',effect:'Toma dos unidades de tu elección. Pueden ser iguales si hay existencias.'},
+  roads:{name:'Infraestructura',effect:'Construye hasta dos tramos gratuitos en ubicaciones válidas durante este turno.'}
+};
+export const prestigeCard={name:'Carta de prestigio',effect:'Suma 1 de influencia en privado. Se revela al ganar y puede darte el punto decisivo en el turno en que la compras.'};
 export const names = ['Coral','Jade','Ámbar','Índigo'];
 export const botProfiles={
   merchant:{name:'Valentina',label:'Comerciante',priority:['exchange','post','route','card'],port:5,trade:1},
@@ -256,7 +263,8 @@ export function create(players,rng,settings={}) {
     buildings:{},routes:{},...(!rules.classic?{fleets:{},harvest:[0,0,0,0,0],marketNews:[]}:{}),prices:[2,2,2,2,2],history:[[2],[2],[2],[2],[2]],
     auditor:map.tiles.findIndex(t=>t.g<0),order,draft:[...order,...order.slice().reverse()],step:0,
     active:order[0],phase:'setupPost',round:1,turn:0,awards:{network:null,market:null},audits:players.map(()=>0),
-    deck:shuffle([...Array(14).fill('audit'),...Array(2).fill('roads'),...Array(2).fill('windfall'),...Array(2).fill('corner'),...objectives.map((_,i)=>'objective'+i)],rng),
+    deck:shuffle([...Array(14).fill('audit'),...Array(2).fill('roads'),...Array(2).fill('windfall'),...Array(2).fill('corner'),
+      ...objectives.map((_,i)=>rules.classic?'prestige':'objective'+i)],rng),
     offers:[],dice:[],lastDice:[],rollSerial:0,production:[],discard:[],used:false,free:0,winner:null,log:['Cada colonia abre dos puestos comerciales.']};
 }
 export const note=(s,message)=>{s.log=[...s.log.slice(-39),message];};
@@ -267,6 +275,7 @@ const owned=(s,p)=>Object.entries(s.buildings).filter(([,b])=>b.p===p);
 export function points(s,p) {
   return owned(s,p).reduce((n,[,b])=>n+b.level,0)+2*Object.values(s.awards).filter(w=>w===p).length+(s.revealed?.[p]??0)+s.players[p].deliveries;
 }
+export const privatePrestige=(s,p)=>s.winner===null?s.players[p].cards.filter(c=>c.kind==='prestige').length:0;
 export function longest(s,p){
   function walk(v,used){
     if(used&&s.buildings[v]&&s.buildings[v].p!==p)return 0;
@@ -298,6 +307,17 @@ export function legal(s,p,type){
   }
   if(type==='exchange'&&s.phase==='build'&&pieces.filter(([,b])=>b.level===2).length<4)return pieces.filter(([,b])=>b.level===1).map(([v])=>Number(v));
   return [];
+}
+export function cardAvailability(s,p,card){
+  if(!Object.hasOwn(actionCards,card.kind))return 'Cuenta automáticamente al comprobar la victoria.';
+  if(s.winner!==null)return 'La partida terminó.';
+  if(card.turn>=s.turn)return 'Podrás jugarla en tu próximo turno.';
+  if(s.active!==p)return 'Es el turno de otra colonia.';
+  if(s.phase!=='build')return 'Resuelve la tirada y al Auditor antes de jugarla.';
+  if(s.used)return 'Ya jugaste una carta de acción en este turno.';
+  if(card.kind==='roads'&&!legal(s,p,'route').length)return 'Necesitas al menos un tramo disponible.';
+  if(card.kind==='windfall'&&s.bank&&s.bank.reduce((sum,n)=>sum+n,0)<2)return 'La reserva debe tener al menos dos unidades.';
+  return '';
 }
 const canPay=(hand,bundle)=>bundle.every((n,i)=>hand[i]>=n);
 const transfer=(from,to,bundle)=>bundle.forEach((n,i)=>{from[i]-=n; if(to&&i<to.length)to[i]+=n;});
@@ -561,10 +581,12 @@ export function apply(previous,p,a,rng){
       } else if(a.type==='card'){
         check(s.deck.length&&canPay(hand,cost.card),'No puedes comprar una carta.');
         transfer(hand,s.bank,cost.card);
-        player.cards.push({kind:s.deck.pop(),turn:s.turn});
+        player.cards.push({kind:s.deck.pop(),turn:s.turn,...(typeof a.key==='string'?{purchase:a.key}:{})});
       } else if(a.type==='play'){
         const index=player.cards.findIndex(c=>c.kind===a.kind&&c.turn<s.turn);
-        check(!s.used&&index>=0&&!a.kind.startsWith('objective'),'Carta no disponible.');
+        check(Object.hasOwn(actionCards,a.kind)&&index>=0,'Carta no disponible.');
+        const unavailable=cardAvailability(s,p,player.cards[index]);
+        check(!unavailable,unavailable);
         if(a.kind==='audit'){
           audit(s,p,a,rng);
           if(s.audits)s.audits[p]++;
@@ -622,11 +644,14 @@ export function apply(previous,p,a,rng){
   awards(s);
   if(s.phase==='build'){
     const i=s.active, pts=points(s,i);
+    const prestige=privatePrestige(s,i);
     const goals=s.players[i].cards.filter(c=>c.kind.startsWith('objective')&&c.turn<s.turn&&objective(s,i,c));
     const goal=s.goal??10;
-    if(pts+goals.length>=goal){
-      s.winner=i;s.phase='finished';s.revealed={[i]:Math.max(0,goal-pts)};
-      s.goals=goals.slice(0,s.revealed[i]).map(c=>objectives[Number(c.kind.slice('objective'.length))][0]);
+    if(pts+prestige+goals.length>=goal){
+      const neededGoals=Math.max(0,goal-pts-prestige);
+      s.winner=i;s.phase='finished';s.revealed={[i]:prestige+neededGoals};
+      s.goals=goals.slice(0,neededGoals).map(c=>objectives[Number(c.kind.slice('objective'.length))][0]);
+      if(prestige)s.goals.push(prestige===1?'una carta de prestigio':prestige+' cartas de prestigio');
       note(s,`${s.players[i].name} ganó la partida.`);
     }
   }
@@ -848,5 +873,5 @@ export function automatic(s,p,decision=0){
   return available[0]??{type:'end'};
 }
 function playerCard(s,p){
-  return !s.used&&s.players[p].cards.find(c=>!c.kind.startsWith('objective')&&c.turn<s.turn);
+  return s.players[p].cards.find(c=>!cardAvailability(s,p,c));
 }

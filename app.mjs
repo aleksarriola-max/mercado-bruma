@@ -1,4 +1,4 @@
-import {avatars,botLevels,botProfiles,cost,goods,matchFormats,objectives,playerColor,recipeQuote,seasonAt,seasons,seatPalette,specializations} from './engine.mjs?v=ritmo';
+import {actionCards,avatars,botLevels,botProfiles,cardAvailability,cost,goods,matchFormats,objectives,playerColor,prestigeCard,recipeQuote,seasonAt,seasons,seatPalette,specializations} from './engine.mjs?v=ritmo';
 import {localRequest} from './local.mjs?v=ritmo';
 import {changes,playMotion} from './motion.mjs?v=ritmo';
 import {createSound} from './sound.mjs?v=ritmo';
@@ -19,7 +19,6 @@ const atlas=new URL('art/terrain.jpg',base).href;
 const landHex='47.63,-27.5 47.63,27.5 0,55 -47.63,27.5 -47.63,-27.5 0,-55';
 const sound=createSound();
 const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta',fleet:'Nave'};
-const kinds={audit:'Auditoría',roads:'Infraestructura',windfall:'Bonanza',corner:'Acaparamiento',objective:'Objetivo secreto'};
 const ruleLabels={balanced:'Mazo de dados equilibrado',opening:'Sin sietes en las dos primeras rondas',friendly:'Auditor amistoso',pity:'Moneda si tu tirada no te produce',contracts:'Contratos de embarque'};
 const phases={setupPost:'Colocar puesto',setupRoute:'Conectar ruta',roll:'Tirar dados',build:'Comerciar y construir',discard:'Descartar mercancías',audit:'Mover al Auditor',finished:'Partida cerrada'};
 const invite=new URL(location.href).searchParams.get('sala')?.toUpperCase();
@@ -175,6 +174,7 @@ function receive(next){
     if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';preview=null;}
     const motion=changes(room?.game,next.game);
     room=next;recordResult(next);render(motion);playMotion(motion,next.game);sound.play(motion);
+    syncCardReveal();
   }else room=next;
 }
 async function action(a){
@@ -194,6 +194,10 @@ async function action(a){
       const paid=previous.map((n,i)=>Math.max(0,n-next.game.players[next.me].hand[i]));
       if(paid.some(Boolean))tell('Entregaste '+bundleText(paid)+'.');
     }
+    if(a.type==='card'){
+      const purchased=room?.game?.players[room.me].cards.find(c=>c.purchase===body.key);
+      if(purchased)revealCard(purchased);
+    }
     return true;
   }catch(e){
     if(session===current){
@@ -205,10 +209,65 @@ async function action(a){
     return false;
   }finally{pending=false;}
 }
-function modal(title,markup){
+function modal(title,markup,{reveal=false}={}){
+  dialog.classList.toggle('card-reveal',reveal);
   dialog.innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="quiet" data-local="close" aria-label="Cerrar">×</button></div>'+markup;
   if(!dialog.open)dialog.showModal();
 }
+function cardDetails(g,entry){
+  if(Object.hasOwn(actionCards,entry.kind))return actionCards[entry.kind];
+  if(entry.kind==='prestige')return prestigeCard;
+  const [name,condition]=entry.kind==='objective3'&&g.bank
+    ?['Tesorería','Reúne 12 materiales.']
+    :objectives[Number(entry.kind.slice('objective'.length))];
+  return {name,effect:condition+' Suma 1 de influencia si completa tu victoria.'};
+}
+function revealCard(entry){
+  const {name,effect}=cardDetails(room.game,entry);
+  const action=Object.hasOwn(actionCards,entry.kind);
+  modal('Tu nueva carta',`<article class="revealed-card" data-purchase="${esc(entry.purchase)}">
+    <div class="card-illustration" data-kind="${action?entry.kind:'prestige'}" aria-hidden="true"></div>
+    <div class="revealed-card-copy">
+      <h3>${name}</h3><p>${effect}</p><p class="card-availability" role="status"></p>
+      <div class="revealed-card-actions"><button data-local="keep-card" autofocus>Guardar para después</button>
+        ${action?'<button class="primary" data-local="play-new-card" disabled>Jugar</button>':''}</div>
+    </div>
+  </article>`,{reveal:true});
+  syncCardReveal();
+  dialog.querySelector('[data-local=keep-card]').focus();
+}
+function syncCardReveal(){
+  const panel=dialog.querySelector('.revealed-card');
+  const g=room?.game;
+  if(!dialog.open||!panel||!g)return;
+  const entry=g.players[room.me].cards.find(c=>c.purchase===panel.dataset.purchase);
+  const unavailable=entry?cardAvailability(g,room.me,entry):'La carta ya se jugó.';
+  const status=panel.querySelector('.card-availability');
+  const message=unavailable||'Puedes jugarla ahora.';
+  if(status.textContent!==message)status.textContent=message;
+  const play=panel.querySelector('[data-local=play-new-card]');
+  if(play)play.disabled=!!unavailable;
+}
+async function dismissCardReveal(){
+  const panel=dialog.querySelector('.revealed-card');
+  if(!panel||panel.classList.contains('leaving'))return;
+  panel.classList.add('leaving');
+  await Promise.allSettled(panel.getAnimations().map(animation=>animation.finished));
+  if(dialog.contains(panel))dialog.close();
+  app.querySelector('[data-local=cards]')?.focus({preventScroll:true});
+}
+dialog.addEventListener('cancel',event=>{
+  if(dialog.classList.contains('card-reveal')){
+    event.preventDefault();
+    void dismissCardReveal();
+  }
+});
+dialog.addEventListener('close',()=>{
+  if(!dialog.open&&dialog.classList.contains('card-reveal')){
+    dialog.replaceChildren();
+    dialog.classList.remove('card-reveal');
+  }
+});
 const journalKey='mercado-journal-v1';
 const achievements={
   firstWin:['Primer triunfo','Gana una partida.'],
@@ -499,7 +558,7 @@ function rulesGuide(g){
     <li>${tableRules} También puedes enviar ofertas a otros jugadores.</li>
     <li>Las rutas abren nuevos cruces. Cada puesto vale 1 de influencia y cada bolsa vale 2. Cada distinción vale 2.</li>
     <li>Con un 7, quien tiene ocho materiales o más descarta la mitad, redondeando hacia abajo. Mueve al Auditor para bloquear una región y, si puedes, toma un material de un rival vecino.</li>
-    <li>Las cartas de influencia se pueden jugar a partir de tu siguiente turno. Juega como máximo una por turno. Los objetivos secretos se revelan si completan tu victoria.</li>
+    <li>Las cartas de acción se pueden jugar a partir de tu siguiente turno, tras resolver la tirada. Juega como máximo una por turno. El prestigio cuenta desde la compra y los objetivos secretos al completar la victoria.</li>
     ${g?.map.lanes?.length?'<li>Construye una nave desde el puerto de salida para explorar una isla. Después puedes fundar un puesto en el desembarcadero. Al mejorar un puesto, elige la especialización de su bolsa.</li>':''}
     ${g?.rules.contracts?'<li>Si tienes un puesto o bolsa en un puerto habilitado, puedes entregar la carga de un contrato para ganar monedas e influencia.</li>':''}
     <li>Ganas al reunir ${g?.goal??10} de influencia durante tu turno.</li>
@@ -569,7 +628,7 @@ function game(g){
   const outgoing=g.offers.filter(o=>o.from===me);
   return `<div class="table">
   <div class="table-heading"><div><div class="eyebrow">${g.bank?'RESERVA CLÁSICA':localMode?'MESA LOCAL':'MESA '+room.code}</div><h1>La costa de Bruma</h1></div><div class="round"><span>${matchFormats[g.format]?.name??'Normal'} · RONDA</span><b>${String(g.round).padStart(2,'0')}</b></div></div>
-  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${playerColor(p,i)}"><i aria-hidden="true">${avatars[p.avatar]??''}</i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías${g.bank?'':' · '+p.coins+' ¤'}${p.bot?' · '+(botProfiles[p.role]?.label??'Bot'):''}</span></div><strong title="Influencia">${p.points}<small>/${g.goal??10}</small></strong></div>`).join('')}</div>
+  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${playerColor(p,i)}"><i aria-hidden="true">${avatars[p.avatar]??''}</i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías · ${p.cardCount} ${p.cardCount===1?'carta':'cartas'}${g.bank?'':' · '+p.coins+' ¤'}${p.bot?' · '+(botProfiles[p.role]?.label??'Bot'):''}</span></div><strong title="Influencia">${p.points}<small>/${g.goal??10}</small></strong></div>`).join('')}</div>
   ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="results">Ver estadísticas</button><button data-local="new-game">Nueva partida</button></section>`:''}
   ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${tideWarning}
@@ -607,7 +666,7 @@ function render(change){
   clock();
 }
 const inputBundle=(prefix,values=[])=>[...goods,...(room?.game?.bank?[]:['Monedas'])].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
-const selectGoods=(name)=>`<select name="${name}">${goods.map((g,i)=>`<option value="${i}">${g}</option>`).join('')}</select>`;
+const selectGoods=(name,bank)=>`<select name="${name}" required><option value="">Elige un material</option>${goods.map((g,i)=>`<option value="${i}">${g}${bank?' · quedan '+bank[i]:''}</option>`).join('')}</select>`;
 const getBundle=(data,prefix)=>glyph.map((_,i)=>Number(data.get(prefix+i)));
 function updateBarterForm(form){
   const {give,get}=form.elements;
@@ -617,6 +676,40 @@ function updateBarterForm(form){
   }
   if(get.selectedOptions[0]?.disabled)get.value='';
   form.querySelector('button[type=submit]').disabled=!form.checkValidity();
+}
+function updateCardForm(form){
+  const {first,second}=form.elements;
+  const stock=room.game.bank;
+  if(second&&stock){
+    for(const [select,other] of [[first,second],[second,first]]){
+      for(const option of select.options){
+        option.disabled=option.value!==''&&stock[Number(option.value)]<=Number(option.value===other.value);
+      }
+      if(select.selectedOptions[0]?.disabled)select.value='';
+    }
+  }
+  form.querySelector('button[type=submit]').disabled=!form.checkValidity();
+}
+async function playDevelopmentCard(entry){
+  const g=room?.game;
+  if(!entry||!g)return;
+  const unavailable=cardAvailability(g,room.me,entry);
+  if(unavailable)return tell(unavailable);
+  const {kind}=entry;
+  if(kind==='roads'){
+    if(await action({type:'play',kind}))dialog.close();
+    return;
+  }
+  if(kind==='audit'){
+    dialog.close();selected='';preview=null;card='audit';render();
+    return;
+  }
+  const two=kind==='windfall',stock=two?g.bank:null;
+  modal(actionCards[kind].name,`<form id="card-form"><p>${actionCards[kind].effect}</p>
+    <label>${two?'Primer material':'Material que quieres recibir'} ${selectGoods('first',stock)}</label>
+    ${two?`<label>Segundo material ${selectGoods('second',stock)}</label>`:''}
+    <button type="submit" class="primary" disabled>Jugar carta</button></form>`);
+  updateCardForm(dialog.querySelector('#card-form'));
 }
 function openOffer(original,wanted){
   const g=room.game;
@@ -636,6 +729,7 @@ document.addEventListener('input',event=>{
   }
   const form=event.target.closest('form');
   if(form?.id==='barter-form')updateBarterForm(form);
+  if(form?.id==='card-form')updateCardForm(form);
   if(form?.id==='discard-form'){
     const inputs=[...form.querySelectorAll('input')];
     const count=inputs.reduce((total,input)=>total+(Number(input.value)||0),0);
@@ -790,6 +884,7 @@ document.addEventListener('click',async e=>{
     app.querySelector('[data-local="camera"]')?.focus();
     return;
   }
+  if(d.local==='keep-card'||(d.local==='close'&&dialog.classList.contains('card-reveal')))return dismissCardReveal();
   if(d.local==='close'){dialog.close();return;}
   const g=room?.game;
   if(d.act){
@@ -850,7 +945,7 @@ document.addEventListener('click',async e=>{
     modal('¿A quién auditar?',target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' '));
     dialog.querySelectorAll('[data-victim]').forEach(b=>b.onclick=()=>choose(Number(b.dataset.victim)));
   }
-  if(d.local==='confirm-card'){if(await action({type:'card'}))dialog.close();return;}
+  if(d.local==='confirm-card')return action({type:'card'});
   if(d.local==='recipe-buy'){
     const plan=recipeQuote(g,room.me,selected);
     if(plan&&!plan.blocked.length&&plan.missing.some(Boolean)){
@@ -891,13 +986,19 @@ document.addEventListener('click',async e=>{
   }
   if(d.local==='cards'){
     const cards=g.players[room.me].cards;
-    return modal('Cartas de influencia',cards.length?cards.map(c=>{const goal=c.kind==='objective3'&&g.bank?['Tesorería','Reúne 12 materiales.']:c.kind.startsWith('objective')?objectives[Number(c.kind.slice('objective'.length))]:null;return `<div class="card-row"><b>${goal?.[0]??kinds[c.kind]}</b>${goal?`<small>${goal[1]} Se revela si completa tu victoria.</small>`:`<button data-card="${c.kind}" ${g.used||c.turn>=g.turn||g.active!==room.me||g.phase!=='build'?'disabled':''}>Jugar</button>`}</div>`;}).join(''):'<p>Todavía no tienes cartas.</p>');
+    return modal('Cartas de influencia',cards.length?cards.map((entry,i)=>{
+      const {name,effect}=cardDetails(g,entry);
+      const unavailable=cardAvailability(g,room.me,entry);
+      return `<div class="card-row"><div><b>${name}</b><p>${effect}</p>
+        ${unavailable&&Object.hasOwn(actionCards,entry.kind)?`<small>${unavailable}</small>`:''}</div>
+        ${Object.hasOwn(actionCards,entry.kind)?`<button data-card="${i}" ${unavailable?'disabled':''}>Jugar</button>`:''}</div>`;
+    }).join(''):'<p>Todavía no tienes cartas.</p>');
   }
-  if(d.card){
-    if(d.card==='roads'){if(await action({type:'play',kind:d.card}))dialog.close();return;}
-    if(d.card==='audit'){dialog.close();selected='';preview=null;card='audit';return render();}
-    return modal(kinds[d.card],`<form id="card-form"><label>Mercancía ${selectGoods('first')}</label>${d.card==='windfall'?`<label>Segunda mercancía ${selectGoods('second')}</label>`:''}<button class="primary">Jugar carta</button></form>`);
+  if(d.local==='play-new-card'){
+    const purchase=dialog.querySelector('.revealed-card')?.dataset.purchase;
+    return playDevelopmentCard(g.players[room.me].cards.find(c=>c.purchase===purchase));
   }
+  if(d.card!==undefined)return playDevelopmentCard(g.players[room.me].cards[Number(d.card)]);
 });
 document.addEventListener('keydown',e=>{
   void sound.unlock();

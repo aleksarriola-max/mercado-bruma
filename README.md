@@ -32,6 +32,17 @@ Una vez resuelta la tirada y cualquier intervención del Auditor, la colonia que
 
 La pantalla muestra tu mejor tasa para cada material y cuántas unidades quedan. Para comerciar directamente con otra colonia, el jugador activo debe participar en la oferta. Los demás jugadores pueden responder a sus ofertas durante ese turno.
 
+## Cartas de influencia
+
+Comprar una carta cuesta un grano, una fibra y un metal. La carta se revela al comprador con su efecto y cuándo se puede usar. Las demás colonias ven cuántas cartas tienes. Puedes cerrar la revelación y consultar la carta más adelante en **Cartas**.
+
+- **Auditoría** mueve al Auditor y toma al azar un material de un rival elegible en la región.
+- **Acaparamiento** recoge de todos los rivales las unidades del material que elijas.
+- **Bonanza** da dos unidades, iguales o distintas. En Reserva clásica hacen falta existencias para completar la elección.
+- **Infraestructura** permite construir hasta dos tramos gratuitos en ese turno. Para jugarla debe haber al menos una ubicación legal.
+
+Cada colonia puede jugar una carta de acción por turno tras resolver la tirada, a partir de su siguiente turno después de la compra. Las nuevas mesas de Reserva clásica incluyen cartas de prestigio. Cada una suma una influencia privada desde que se compra, incluso si completa los 10 puntos de una partida Normal. Mercado conserva sus objetivos secretos condicionados y las partidas guardadas mantienen las cartas de su mazo.
+
 ## Demo de portafolio en GitHub Pages
 
 La demo estática conserva la partida con bots en el navegador. Una primera visita en línea permite guardar la interfaz para jugar sin red. Las salas privadas se ejecutan en el servidor Node.

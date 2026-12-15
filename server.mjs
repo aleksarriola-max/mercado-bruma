@@ -13,7 +13,7 @@ const makeSeat=(name,now,color,avatar)=>({
   name:String(name??'').trim().slice(0,22)||'Invitado',token:token(),bot:false,
   last:now,missed:0,seen:new Set(),color,avatar
 });
-const assets=new Map([['/','index.html'],...['style.css','app.mjs','engine.mjs','view.mjs','local.mjs','motion.mjs','sound.mjs','board3d.mjs','vendor/three.module.min.js','vendor/three.core.min.js','vendor/LICENSE','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg'].map(file=>['/'+file,file])]);
+const assets=new Map([['/','index.html'],...['style.css','app.mjs','engine.mjs','view.mjs','local.mjs','motion.mjs','sound.mjs','board3d.mjs','vendor/three.module.min.js','vendor/three.core.min.js','vendor/LICENSE','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','offline.html','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg','art/cartas.png'].map(file=>['/'+file,file])]);
 const mime={'LICENSE':'text/plain; charset=utf-8','html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','mjs':'text/javascript; charset=utf-8','js':'text/javascript; charset=utf-8','webmanifest':'application/manifest+json','png':'image/png','jpg':'image/jpeg'};
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
 const onlineGrace=60000;

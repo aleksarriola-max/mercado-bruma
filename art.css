@@ -353,3 +353,24 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
   color: #ffedc0;
   border-radius: 6px;
 }
+
+/* Development card reveal */
+dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);border-color:#866941}
+.revealed-card{max-width:310px;margin:0 auto;border:1px solid #b69360;border-radius:14px;overflow:hidden;
+  color:#fff0d0;background:#192b33;box-shadow:0 14px 35px #0711179c;animation:reveal-card-in .35s ease-out both}
+.revealed-card.leaving{animation:reveal-card-out .2s ease-in both;pointer-events:none}
+.card-illustration{height:clamp(126px,33dvh,220px);border-bottom:1px solid #b69360;
+  background-image:url('./art/cartas.png');background-size:500% 100%;background-repeat:no-repeat}
+.card-illustration[data-kind="corner"]{background-position:25% 0}
+.card-illustration[data-kind="windfall"]{background-position:50% 0}
+.card-illustration[data-kind="roads"]{background-position:75% 0}
+.card-illustration[data-kind="prestige"]{background-position:100% 0}
+.revealed-card-copy{padding:16px}
+.revealed-card h3{margin:0 0 9px;color:#f6d29a;font-family:Georgia,serif;font-size:clamp(24px,5vw,34px)}
+.revealed-card p{line-height:1.5;margin:0 0 12px}
+.revealed-card .card-availability,.card-row small{color:var(--muted)}
+.revealed-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+.card-row p{margin:3px 0;line-height:1.4}
+@keyframes reveal-card-in{from{opacity:0;transform:perspective(700px) translateY(16px) rotateX(-12deg) scale(.95)}}
+@keyframes reveal-card-out{to{opacity:0;transform:translateY(10px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){.revealed-card,.revealed-card.leaving{animation:none}}
