@@ -44,3 +44,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** La guía lleva al selector durante la colocación inicial. Después de confirmar el puesto, el selector de tramos recibe el foco. Elegir un tramo abre su revisión gratuita. Cancelar devuelve el foco a la lista y confirmar construye la ruta elegida.
 - **Evidencia.** Chromium, mapa ilustrado y movimiento reducido. El selector de tramos pasó de 0 a 1 en los tres tamaños. Se seleccionó el tramo, se canceló, se volvió a elegir y se guardó la ruta. Confirmación con teclado a 1440 px y toque emulado a 320 y 390 px. [Captura a 320 px](auditoria/primera-ruta.webp)
 - **Pendiente.** Una persona que nunca haya jugado y un teléfono físico permitirán comprobar si las instrucciones se entienden en una partida real. El próximo ciclo revisará las indicaciones durante la primera tirada y el comercio.
+
+## Ciclo 3 · De la tirada al comercio
+
+- **Situación inicial.** Una tirada sin materiales dejaba el aviso vacío incluso si el jugador había ganado una moneda. Desde los dados había acceso a construcción, pero hacía falta buscar el mercado o la reserva más abajo.
+- **Criterio.** Tras una tirada observada en directo, el jugador recibe una explicación de su resultado. Un acceso junto a los dados lleva al comercio de su modalidad. El aviso permanece durante las operaciones del mismo turno.
+- **Evidencia.** Chromium con movimiento reducido, a 320 y 1440 px en Reserva clásica y a 390 y 1440 px en Mercado. Antes había 0 avisos y 0 accesos directos en los cuatro casos. Después se comprobó el aviso, el foco del panel y un canje o una venta. [Comparativa de modalidades](auditoria/primera-tirada.webp)
+- **Pendiente.** Observar dónde mira primero una persona nueva al tirar. El siguiente ciclo puede avanzar con la señal sonora del Dragón vigía.
