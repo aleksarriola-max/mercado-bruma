@@ -210,7 +210,7 @@ function freight(rng,map,round,fleets){
     return {g,cargo,owner:null,...(lane?{destination:lane.tile,reward:4}:{reward:2})};
   });
 }
-function exportPort(s,p,contract){
+export function exportPort(s,p,contract){
   return s.map.ports.find(port=>{
     if(!ends(s,port.e).some(v=>s.buildings[v]?.p===p))return false;
     if(contract.destination!==undefined){
