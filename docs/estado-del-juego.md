@@ -128,3 +128,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Explicar el fallo de guardado y conservar la revisión. Tras recuperar la escritura, guardar la jugada una sola vez, incluso si se vuelve a enviar su identificador después de reiniciar.
 - **Evidencia.** En un directorio temporal, se creó un directorio con el nombre del archivo provisional para provocar un fallo real de escritura. La regresión comprueba el error, que la partida en memoria y en disco siga en el mismo paso, que se pueda reintentar y que reenviar el identificador tras reiniciar devuelva la misma secuencia. En Chromium a 390 px, Confirmar conservó el foco y Enter guardó un solo puesto tras retirar el obstáculo. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/fallo-guardado.webp)
 - **Pendiente.** Probar el caso inverso en el que el guardado sí termina y se pierde la respuesta antes de llegar al navegador.
+
+## Ciclo 15 · Revelar una carta tras perder la respuesta
+
+- **Situación inicial.** Si se perdían la respuesta de una compra guardada y la de su reintento, el servidor cobraba una vez y guardaba la carta, pero al recuperar la sala seguía abierto el diálogo de confirmación sin mostrar la carta.
+- **Criterio.** En la misma pestaña, usar el identificador de compra para revelar la carta cuando reaparezca en la mano privada. Mostrarla una sola vez y mantener su identidad fuera de la vista de otros asientos.
+- **Evidencia.** Chromium a 390 px con movimiento reducido en una sala privada de tres asientos. Se dejó que el servidor procesara las dos peticiones con el mismo identificador y se descartaron las dos respuestas. Se comprobó un solo cobro, una sola carta y un solo avance de la secuencia. Antes la carta no se revelaba. Después apareció al recuperar la sala. Tras guardarla para después, tres consultas adicionales no volvieron a abrirla. El rival solo recibió el conteo público. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/carta-recuperada.webp)
+- **Pendiente.** Verificar el recorrido hacia la mano después de recargar la pestaña mientras la respuesta de compra está pendiente.

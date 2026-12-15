@@ -41,6 +41,7 @@ function setGuide(enabled){
 let rollReceipt;
 let room,selected='',card='',pending=false,polling=false,connectionLost=false,toastTimer;
 let camera=0,preview=null;
+let interruptedPurchase;
 let scene3D,sceneLoading,sceneUnavailable=false;
 let wants3D=new URL(location.href).searchParams.get('visual')!=='relieve';
 try{
@@ -207,6 +208,7 @@ async function action(a){
   const current=session,g=room?.game;
   const expected=g?{phase:g.phase,turn:g.turn,step:g.step}:undefined;
   const body={...a,expected,key:crypto.randomUUID?.()??Date.now()+'-'+Math.random()};
+  if(a.type==='card')interruptedPurchase=undefined;
   pending=true;
   try{
     const previous=g?.players[room.me].hand;
@@ -223,10 +225,7 @@ async function action(a){
       if(received.some(Boolean))tell('Recibiste '+bundleText(received)+'.');
       else if(a.kind==='corner')tell('Los rivales no tenían ese material.');
     }
-    if(a.type==='card'){
-      const purchased=room?.game?.players[room.me].cards.find(c=>c.purchase===body.key);
-      if(purchased)revealCard(purchased);
-    }
+    if(a.type==='card')revealPurchase(body.key);
     return true;
   }catch(e){
     if(session===current){
@@ -234,6 +233,7 @@ async function action(a){
         showConnection(false);
         tell(e.message);
       }else if(!localMode&&(!e.status||e.status>=500)){
+        if(a.type==='card')interruptedPurchase={session:current,key:body.key};
         showConnection(true);
         tell('Se cortó la conexión. La mesa se actualizará al volver.');
       }else tell(e.message);
@@ -253,6 +253,12 @@ function cardDetails(g,entry){
     ?['Tesorería','Reúne 12 materiales.']
     :objectives[Number(entry.kind.slice('objective'.length))];
   return {name,effect:condition+' Suma 1 de influencia si completa tu victoria.'};
+}
+function revealPurchase(key){
+  const entry=room?.game?.players[room.me].cards.find(c=>c.purchase===key);
+  if(!entry)return false;
+  revealCard(entry);
+  return true;
 }
 function revealCard(entry){
   const {name,effect}=cardDetails(room.game,entry);
@@ -1003,7 +1009,7 @@ document.addEventListener('click',async e=>{
   if(el.id==='leave'||d.local==='new-game'){
     if(pending)return;
     localStorage.removeItem(storage);
-    session=null;room=null;selected='';card='';preview=null;showConnection(false);render();return;
+    session=null;room=null;selected='';card='';preview=null;interruptedPurchase=undefined;showConnection(false);render();return;
   }
   if(d.local==='map-style'){
     wants3D=!wants3D;
@@ -1198,6 +1204,10 @@ async function poll(){
       const reviewHadFocus=interruptedPreview&&document.activeElement?.closest('.placement-review');
       showConnection(false);
       receive(next);
+      if(interruptedPurchase?.session===current&&
+        (!dialog.open||dialog.querySelector('[data-local=confirm-card]'))&&revealPurchase(interruptedPurchase.key)){
+        interruptedPurchase=undefined;
+      }
       if(interruptedPreview&&!preview){
         if(reviewHadFocus&&document.activeElement===document.body){
           app.querySelector('[name=crossing],[name=route-choice]')?.focus();
@@ -1209,7 +1219,7 @@ async function poll(){
     if(session!==current)return;
     if(e.status===401){
       forgetSeat(current);
-      localStorage.removeItem(storage);session=null;room=null;showConnection(false);render();tell(e.message);
+      localStorage.removeItem(storage);session=null;room=null;interruptedPurchase=undefined;showConnection(false);render();tell(e.message);
     }else if(!localMode)showConnection(true);
     else if(!dialog.open)modal('Mesa en pausa',`<p>${esc(e.message)}</p><button data-local="retry-save">Reintentar</button>`);
   }finally{polling=false;}
