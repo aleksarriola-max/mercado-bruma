@@ -538,7 +538,8 @@ export function apply(previous,p,a,rng){
       } else if(a.type==='barter'){
         check(s.bank&&[a.give,a.get].every(g=>Number.isInteger(g)&&g>=0&&g<5)&&a.give!==a.get,'Selecciona dos materiales distintos.');
         const rate=bankRate(s,p,a.give);
-        check(hand[a.give]>=rate&&s.bank[a.get]>0,'Revisa tu mano y la reserva.');
+        check(hand[a.give]>=rate,`Necesitas ${rate} de ${goods[a.give].toLowerCase()} para este canje.`);
+        check(s.bank[a.get]>0,`No queda ${goods[a.get].toLowerCase()} en la reserva.`);
         hand[a.give]-=rate;
         s.bank[a.give]+=rate;
         stockTake(s,hand,a.get,1);

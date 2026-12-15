@@ -20,7 +20,17 @@ Para jugar en la misma red, abre la dirección de red del equipo anfitrión con 
 
 Las recetas se comparten entre ambas modalidades. Una ruta cuesta madera y arcilla. Un puesto cuesta madera, arcilla, fibra y grano. Mejorar un puesto a bolsa cuesta 2 de grano y 3 de metal. Una carta cuesta grano, fibra y metal. La colocación inicial es gratuita. Los materiales se descuentan al construir en una ubicación válida o al confirmar la compra de una carta.
 
-**Configurar mesa → Usar reglas de reserva clásica** activa dos dados normales, una reserva de 19 unidades por material y canjes de cuatro iguales por uno, tres desde un puerto general o dos desde un puerto del material. La distinción de auditorías se disputa desde la tercera carta de Auditoría jugada. Esta modalidad conserva la isla aleatoria y los objetivos propios de Bruma.
+**Configurar mesa → Usar reglas de reserva clásica** activa dos dados normales y una reserva de 19 unidades de cada material. La distinción de auditorías se disputa desde la tercera carta de Auditoría jugada. Esta modalidad conserva la isla aleatoria y los objetivos propios de Bruma.
+
+Una vez resuelta la tirada y cualquier intervención del Auditor, la colonia que tiene el turno puede canjear con la reserva y construir. Puede usar el canje para reunir la receta de una obra o usar un puerto recién habilitado para su siguiente canje.
+
+| Tasa | Requisito |
+| --- | --- |
+| **4:1** | Entrega cuatro unidades iguales y recibe una de otro material disponible. |
+| **3:1** | Un puesto o una bolsa propios en un puerto general reduce el coste para cualquier material que entregues. |
+| **2:1** | Un puesto o una bolsa propios en un puerto especializado reduce el coste al entregar el material de ese puerto. Hay puertos de madera, grano, fibra, arcilla y metal. |
+
+La pantalla muestra tu mejor tasa para cada material y cuántas unidades quedan. Para comerciar directamente con otra colonia, el jugador activo debe participar en la oferta. Los demás jugadores pueden responder a sus ofertas durante ese turno.
 
 ## Demo de portafolio en GitHub Pages
 

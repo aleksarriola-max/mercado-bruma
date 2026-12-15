@@ -170,6 +170,8 @@ async function sendAction(current,body){
 function receive(next){
   if(room&&next.seq<room.seq)return;
   if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
+    if(dialog.open&&dialog.querySelector('#barter-form')&&
+      (next.game?.turn!==room?.game?.turn||next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
     if(room?.game?.phase!==next.game?.phase||room?.game?.turn!==next.game?.turn){selected='';card='';preview=null;}
     const motion=changes(room?.game,next.game);
     room=next;recordResult(next);render(motion);playMotion(motion,next.game);sound.play(motion);
@@ -468,7 +470,7 @@ function construction(g,p,build){
     const cardReady=kind==='card'&&!missing.some(Boolean);
     const plan=chosen&&build?recipeQuote(g,room.me,kind):null;
     const help=chosen&&build&&missing.some(Boolean)?`<div class="recipe-help">
-      ${plan?.blocked.length?`<small>Ya vendiste ${plan.blocked.map(i=>goods[i]).join(', ')} esta ronda.</small>`:plan?`<small>${plan.total} ¤ por lo que falta · tienes ${p.coins} ¤</small><button type="button" data-local="recipe-buy" ${p.coins<plan.total?'disabled':''}>Comprar faltantes</button>`:`<button type="button" data-local="barter" data-recipe="${kind}">Buscar intercambio</button>`}
+      ${plan?.blocked.length?`<small>Ya vendiste ${plan.blocked.map(i=>goods[i]).join(', ')} esta ronda.</small>`:plan?`<small>${plan.total} ¤ por lo que falta · tienes ${p.coins} ¤</small><button type="button" data-local="recipe-buy" ${p.coins<plan.total?'disabled':''}>Comprar faltantes</button>`:`<button type="button" data-local="barter" data-recipe="${kind}">Canjear con la reserva</button>`}
       <button type="button" data-local="offer" data-recipe="${kind}">Negociar</button>
     </div>`:'';
     const hint=missing.some(Boolean)?'Falta '+bundleText(missing):build&&!available?(kind==='card'?'Mazo agotado':'Sin ubicación disponible'):build?'Disponible':buildInfo[kind];
@@ -476,12 +478,19 @@ function construction(g,p,build){
   }).join('')}</div>`;
 }
 function reserve(g,build){
-  return `<section class="panel reserve"><div class="panel-head"><h2>Reserva</h2></div><div class="reserve-stock">${goods.map((name,i)=>`<div><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><span>${name}</span><b>${g.bank[i]}</b></div>`).join('')}</div><p>Entrega 4 iguales por 1. Los puertos reducen el coste a 3 o 2.</p><button class="primary" data-local="barter" ${!build?'disabled':''}>Intercambiar</button></section>`;
+  return `<section class="panel reserve"><div class="panel-head"><h2>Reserva</h2></div>
+    <div class="reserve-stock">${goods.map((name,i)=>`<div>
+      <span class="good" aria-hidden="true" style="--good:${terrain[i]}">${glyph[i]}</span>
+      <span>${name}<small>${g.bank[i]} en reserva</small></span><b aria-label="Tu tasa al entregar ${name}: ${g.rates[i]} por 1">${g.rates[i]}:1</b>
+    </div>`).join('')}</div>
+    <p>Entrega la cantidad indicada de un mismo material y recibe 1 de otro. Los puertos requieren un puesto o una bolsa en el muelle.</p>
+    <p>${build?'Puedes canjear ahora, antes o después de construir.':g.winner!==null?'La partida terminó.':g.active===room.me?'Podrás canjear después de resolver la tirada.':'Podrás canjear en tu turno, después de resolver la tirada.'}</p>
+    <button class="primary" data-local="barter" ${!build?'disabled':''}>Intercambiar</button></section>`;
 }
 function rulesGuide(g){
   const bank=g?.bank;
   const tableRules=g?bank
-    ?'Cambia 4 unidades iguales por 1 de la reserva. Un puerto general mejora la tasa a 3:1 y uno especializado a 2:1 para su material. Si una tirada no alcanza para todos los beneficiarios de un material, nadie lo recibe. Si hay un solo beneficiario, recibe lo que queda.'
+    ?'En tu turno, después de resolver la tirada, puedes canjear antes o después de construir. Entrega 4 unidades iguales por 1 de otro material de la reserva. Un puesto o una bolsa en un puerto general te da 3:1 y en uno especializado, 2:1 al entregar su material. Si una tirada no alcanza para todos los beneficiarios de un material, nadie lo recibe. Si hay un solo beneficiario, recibe lo que queda.'
     :'Compra y vende en el mercado. Cada unidad negociada mueve el precio. Puedes comprar o vender cada tipo de material en una ronda, en una sola dirección. Los puertos mejoran tu cotización.'
     :'En Mercado usas monedas para comprar y vender. En Reserva clásica cambias materiales con la reserva a una tasa de 4:1 o mejor si tienes un puerto.';
   return `<ol class="rules">
@@ -536,13 +545,18 @@ function game(g){
     <small id="specialty-benefit">La especialización se mantiene toda la partida.</small></label>`:'';
   const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
     ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${chooseSpecialty?'disabled':''}>Confirmar</button></div>`:'';
-
-
+  const freeRoute=selected==='route'&&g.free;
+  const missing=freeRoute?[]:cost[selected]?.map((n,i)=>Math.max(0,n-p.hand[i]))??[];
+  let buildMessage='Comercia, construye o cede el turno.';
+  if(card==='audit')buildMessage='Selecciona una región para auditar.';
+  else if(missing.some(Boolean))buildMessage='Consigue '+bundleText(missing)+(selected==='card'?' para comprar una carta.':' para construir.');
+  else if(selected==='card')buildMessage='Confirma la compra desde Construcción.';
+  else if(selected)buildMessage=`Elige dónde construir. Coste: ${freeRoute?'gratis':bundleText(cost[selected])}.`;
   const message=g.winner!==null?`${g.players[g.winner].name} ganó con ${g.players[g.winner].points} de influencia.${g.goals?.length?' Reveló '+g.goals.join(' y ')+'.':''}`:g.phase==='discard'&&g.discard[me]?`Descarta ${g.discard[me]} mercancías.`:!active?`Turno de ${owner.name}`:({
     setupPost:'Selecciona un cruce para fundar tu puesto.',
     setupRoute:'Selecciona un tramo junto a tu puesto.',
     roll:'Tira los dados para iniciar la producción.',
-    build:card==='audit'?'Selecciona una región para auditar.':selected?`Elige dónde construir. Coste: ${selected==='route'&&g.free?'gratis':bundleText(cost[selected])}.`:'Comercia, construye o cede el turno.',
+    build:buildMessage,
     audit:'Selecciona una región para mover al Auditor.',
     discard:'Esperando los descartes.'
   }[g.phase]);
@@ -595,6 +609,15 @@ function render(change){
 const inputBundle=(prefix,values=[])=>[...goods,...(room?.game?.bank?[]:['Monedas'])].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
 const selectGoods=(name)=>`<select name="${name}">${goods.map((g,i)=>`<option value="${i}">${g}</option>`).join('')}</select>`;
 const getBundle=(data,prefix)=>glyph.map((_,i)=>Number(data.get(prefix+i)));
+function updateBarterForm(form){
+  const {give,get}=form.elements;
+  for(const option of get.options){
+    option.disabled=option.value!==''&&
+      (option.value===give.value||room.game.bank[Number(option.value)]===0);
+  }
+  if(get.selectedOptions[0]?.disabled)get.value='';
+  form.querySelector('button[type=submit]').disabled=!form.checkValidity();
+}
 function openOffer(original,wanted){
   const g=room.game;
   const targets=g.players.flatMap((p,i)=>i!==room.me&&(g.active===room.me||i===g.active)?[`<option value="${i}" ${original?.from===i?'selected':''}>${esc(p.name)}</option>`]:[]);
@@ -612,6 +635,7 @@ document.addEventListener('input',event=>{
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
+  if(form?.id==='barter-form')updateBarterForm(form);
   if(form?.id==='discard-form'){
     const inputs=[...form.querySelectorAll('input')];
     const count=inputs.reduce((total,input)=>total+(Number(input.value)||0),0);
@@ -839,14 +863,20 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(d.local==='barter'){
+    if(!g.bank||g.active!==room.me||g.phase!=='build')return;
     const hand=g.players[room.me].hand;
     const recipe=cost[d.recipe];
     const needed=recipe?.map((n,i)=>Math.max(0,n-hand[i]));
     const receive=needed?.findIndex((n,i)=>n&&g.bank[i]>0)??-1;
-    const options=goods.map((name,i)=>`<option value="${i}" ${hand[i]<g.rates[i]?'disabled':''}>${g.rates[i]} ${name} · tienes ${hand[i]}${recipe&&hand[i]-g.rates[i]<recipe[i]?' · faltará para la construcción':''}</option>`).join('');
-    if(!g.rates.some((rate,i)=>hand[i]>=rate))return modal('Intercambiar con la reserva','<p>Todavía no tienes suficientes unidades iguales. Los puertos reducen la cantidad que necesitas.</p>');
-    const stock=goods.map((name,i)=>`<option value="${i}" ${!g.bank[i]?'disabled':''} ${receive===i?'selected':''}>${name} · quedan ${g.bank[i]}</option>`).join('');
-    return modal('Intercambiar con la reserva',`<form id="barter-form"><label>Entregas<select name="give" required><option value="">Elige un material</option>${options}</select></label><label>Recibes 1<select name="get" required><option value="">Elige un material distinto</option>${stock}</select></label><button class="primary">Confirmar intercambio</button></form>`);
+    const affordable=g.rates.map((rate,i)=>hand[i]>=rate);
+    if(!affordable.some(Boolean))return modal('Intercambiar con la reserva','<p>Todavía no tienes suficientes unidades iguales para pagar tu tasa.</p>');
+    const eligible=affordable.map((canPay,i)=>canPay&&g.bank.some((units,j)=>i!==j&&units>0));
+    if(!eligible.some(Boolean))return modal('Intercambiar con la reserva','<p>La reserva no tiene otro material disponible para tu canje.</p>');
+    const options=goods.map((name,i)=>`<option value="${i}" ${eligible[i]?'':'disabled'}>${g.rates[i]} ${name} · tienes ${hand[i]}${recipe&&hand[i]-g.rates[i]<recipe[i]?' · faltará para la construcción':''}</option>`).join('');
+    const stock=goods.map((name,i)=>`<option value="${i}" ${receive===i?'selected':''}>${name} · quedan ${g.bank[i]}</option>`).join('');
+    modal('Intercambiar con la reserva',`<form id="barter-form"><label>Entregas<select name="give" required><option value="">Elige un material</option>${options}</select></label><label>Recibes 1<select name="get" required><option value="">Elige un material distinto</option>${stock}</select></label><button type="submit" class="primary" disabled>Confirmar intercambio</button></form>`);
+    updateBarterForm($('#barter-form'));
+    return;
   }
   if(d.local==='offer'||d.local==='counter'){
     const recipe=cost[d.recipe];
