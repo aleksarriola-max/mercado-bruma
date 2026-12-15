@@ -3,9 +3,9 @@ export const cost = {route:[1,0,0,1,0],post:[1,1,1,1,0],exchange:[0,2,0,0,3],car
 export const specializations={
   agriculture:{name:'Agrícola',benefit:'+1 al producir grano o fibra con esta bolsa.'},
   industry:{name:'Industrial',benefit:'+1 al producir metal o arcilla con esta bolsa.'},
-  trade:{name:'Comercial',benefit:'Mejora todos tus precios de compra y venta en 1 ¤. El efecto no se acumula.'},
-  harbor:{name:'Portuaria',benefit:'+1 ¤ por embarque si esta bolsa tiene puerto. El efecto no se acumula.'},
-  finance:{name:'Financiera',benefit:'+1 ¤ por ronda. El efecto no se acumula.'}
+  trade:{name:'Comercial',benefit:'Mejora todos tus precios de compra y venta en 1 M. El efecto no se acumula.'},
+  harbor:{name:'Portuaria',benefit:'+1 M por embarque si esta bolsa tiene puerto. El efecto no se acumula.'},
+  finance:{name:'Financiera',benefit:'+1 M por ronda. El efecto no se acumula.'}
 };
 export const empty = () => [0,0,0,0,0,0];
 export const objectives = [
@@ -395,7 +395,7 @@ function market(s,p,g,buy){
   player.volume++;
   s.prices[g]=clamp(s.prices[g]+(buy?1:-1),1,6);
   s.history[g]=[...s.history[g].slice(-17),s.prices[g]];
-  note(s,`${player.name} ${buy?'compró':'vendió'} ${goods[g].toLowerCase()} por ${price} ¤.`);
+  note(s,`${player.name} ${buy?'compró':'vendió'} ${goods[g].toLowerCase()} por ${price} M.`);
 }
 const bag=()=>Array.from({length:36},(_,i)=>2+i%6+Math.floor(i/6));
 function roll(s,p,rng){
@@ -790,7 +790,7 @@ export function automatic(s,p,decision=0){
       const existing=new Set(owned(s,p).flatMap(([id])=>s.map.vertices[id].tiles.map(t=>s.map.tiles[t].g)));
       const adjacent=s.map.vertices[v].tiles.map(t=>s.map.tiles[t].g).filter(g=>g>=0);
       const variety=new Set(adjacent.filter(g=>!existing.has(g)));
-      return site(v)+variety.size*2;
+      return site(v)+variety.size*4;
     }:site;
     return {type:'post',at:best(legal(s,p,'post'),rank)};
   }

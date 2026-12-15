@@ -90,7 +90,7 @@ export function playMotion(change,game){
     const value=document.createElement('span');
     value.className='fx-price '+(delta>0?'positive':'negative');
     value.style.cssText=`left:${origin.x}px;top:${origin.y}px`;
-    value.textContent=(delta>0?'+':'')+delta+' ¤';
+    value.textContent=(delta>0?'+':'')+delta+' M';
     document.querySelector('#effects').append(value);
     value.addEventListener('animationend',()=>value.remove(),{once:true});
   }

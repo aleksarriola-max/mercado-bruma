@@ -21,7 +21,7 @@ test('La cámara 3D proyecta regiones, cruces y puertos para varios mapas y anch
   }
   class Observer {observe(){} disconnect(){}}
   for(const [key,value] of Object.entries({
-    ResizeObserver:Observer,matchMedia:()=>({matches:true}),
+    ResizeObserver:Observer,matchMedia:()=>({matches:true,addEventListener(){},removeEventListener(){}}),
     requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},devicePixelRatio:1
   })){
     const old=Object.getOwnPropertyDescriptor(globalThis,key);
@@ -44,7 +44,7 @@ test('La cámara 3D proyecta regiones, cruces y puertos para varios mapas y anch
       ...game.map.lanes.map((_,lane)=>({lane})),
     ].map(position=>({element:{style:{}},...position}));
     for(const width of [360,840]){
-      const stage={clientWidth:width,clientHeight:width/(width<600?1.12:1.37),prepend(){},classList:{add(){}},addEventListener(){}};
+      const stage={clientWidth:width,clientHeight:width/(width<600?1.12:1.37),prepend(){},classList:{add(){},toggle(name,on){this[name]=on;},contains(name){return !!this[name];}},addEventListener(){}};
       board.mount(stage,game,markers,null,null);
       assert.ok(rendered.scene.children.length>=5);
       assert.equal(rendered.camera.isPerspectiveCamera,true);

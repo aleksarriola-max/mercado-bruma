@@ -375,3 +375,53 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 @keyframes reveal-card-out{to{opacity:0;transform:translateY(10px) scale(.97)}}
 @media(prefers-reduced-motion:reduce){.revealed-card,.revealed-card.leaving{animation:none}}
 .freight-marker{position:absolute;top:-8px;left:-8px;border-radius:50%;padding:1px 5px;background:#1f3f46;color:#fff;font-size:11px}
+
+/* Controles y materiales junto al tablero */
+.board-pane .inventory-dock {
+  position:static;
+  transform:none;
+  margin:8px auto;
+  box-shadow:none;
+}
+.board-pane .board-bottom {background:#203c43;color:#fff0d4}
+.board-pane .board-top {flex-wrap:wrap;gap:6px}
+.camera-tools button {min-width:34px;min-height:34px}
+.island-stage.has-3d {max-height:65vh;width:100%}
+.map .number {font-size:16px}
+.map .port {font-size:14px}
+@media(max-width:680px){
+  .table .table-heading {margin-bottom:8px}
+  .table .seat {padding:5px;gap:4px}
+  .table .seat strong {font-size:18px}
+  .table .turn-guide {padding:8px;gap:5px}
+  .table .turn-guide p {font-size:12px}
+  .board-pane .board-bottom {padding:9px;gap:6px}
+  .camera-tools {gap:4px}
+  .camera-tools button {padding:4px 6px}
+  .island-markers .island-token span {display:none}
+  .island-markers .island-token b {font-size:13px}
+  .inventory-dock .inventory {gap:2px}
+  .inventory-dock .inventory>div {padding:3px 2px}
+  .inventory-dock small {font-size:9px}
+  .map .number {font-size:19px}
+  .map .pips {display:none}
+  .map .chip {r:17px}
+}
+@media(max-width:600px){
+  .placing-post .island-markers .island-spot {
+    min-width:18px;
+    min-height:18px;
+    padding:0;
+    font-size:12px;
+    box-shadow:inset 0 0 0 2px #604b22;
+  }
+  .placing-post .island-markers .island-spot:focus-visible,
+  .placing-post .island-markers .island-spot.preview-site {
+    transform:translate(-50%,-50%) scale(1.4);
+    z-index:3;
+  }
+  .placing-post .island-markers .island-token {min-width:18px;min-height:18px;padding:1px}
+}
+@media(prefers-reduced-motion:reduce){
+  .island-stage *, .board-bottom *, .turn-guide * {transition:none}
+}
