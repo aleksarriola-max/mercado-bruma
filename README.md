@@ -2,6 +2,8 @@
 
 Juego web de comercio por turnos para tres o cuatro colonias. Funda puestos, conecta rutas y gana influencia negociando mercancías. Cada compra o venta modifica el precio y los puertos permiten acceder a contratos de embarque.
 
+[Estado del juego, lista de trabajo y Dragón vigía](docs/estado-del-juego.md)
+
 ## Jugar
 
 Requiere Node.js 22 o posterior. No hay dependencias que instalar.

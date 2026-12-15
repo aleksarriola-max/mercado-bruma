@@ -19,8 +19,8 @@ const atlas=new URL('art/terrain.jpg',base).href;
 const landHex='47.63,-27.5 47.63,27.5 0,55 -47.63,27.5 -47.63,-27.5 0,-55';
 const sound=createSound();
 const labels={post:'Puesto',route:'Ruta',exchange:'Bolsa',card:'Carta',fleet:'Nave'};
-const ruleLabels={balanced:'Mazo de dados equilibrado',opening:'Sin sietes en las dos primeras rondas',friendly:'Auditor amistoso',pity:'Moneda si tu tirada no te produce',contracts:'Contratos de embarque'};
-const phases={setupPost:'Colocar puesto',setupRoute:'Conectar ruta',roll:'Tirar dados',build:'Comerciar y construir',discard:'Descartar mercancías',audit:'Mover al Auditor',finished:'Partida cerrada'};
+const ruleLabels={balanced:'Mazo de dados equilibrado',opening:'Sin sietes en las dos primeras rondas',friendly:'Dragón amistoso',pity:'Moneda si tu tirada no te produce',contracts:'Contratos de embarque'};
+const phases={setupPost:'Colocar puesto',setupRoute:'Conectar ruta',roll:'Tirar dados',build:'Comerciar y construir',discard:'Descartar mercancías',audit:'Mover al Dragón vigía',finished:'Partida cerrada'};
 const invite=new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const recentRoomKey='mercado-recent-room';
 const seatKey=code=>'mercado-seat-'+code;
@@ -84,7 +84,7 @@ function islandMarkers(host,g){
     const audit=canAudit&&!blocked&&tile.g!==-2;
     const attributes={region:i,gather:tile.g>=0&&tile.vs.some(v=>g.buildings[v]?.p===room.me)?tile.g:''};
     Object.assign(attributes,audit?{tile:i}:{inspect:''});
-    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · bloqueado':'');
+    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · custodiado por el Dragón vigía':'');
     button('island-token'+(blocked?' island-audit auditor-piece':'')+([6,8].includes(tile.n)?' island-hot':''),
       label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}`,attributes,{region:i});
   });
@@ -447,7 +447,7 @@ function map(g){
     ${freightRoute?.origin===i?`<g transform="translate(-24 -18) ${upright}"><circle r="10" class="harbor-buoy"/><text y="4" class="port">O</text></g>`:''}
     <text x="0" y="-28" class="tile-crest">${t.g===-2?'?':j===5?'≈':glyph[j]}</text>
     ${t.n?`<g transform="translate(0 12) ${upright}"><circle r="14" class="chip"/><text y="4" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="10" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text></g>`:''}
-    ${g.auditor===i?`<g transform="translate(21 -19) ${upright}" class="auditor-piece"><circle r="12" fill="#381f37"/><text y="4" class="auditor">A</text></g>`:''}</g>`;
+    ${g.auditor===i?`<g transform="translate(21 -19) ${upright}" class="auditor-piece"><circle r="12" fill="#381f37"/><text y="4" class="auditor">D</text></g>`:''}</g>`;
   }).join('');
   const ports=g.map.ports.filter(port=>port.g!==-2).map(({g:j,e:id})=>{
     const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
@@ -580,7 +580,7 @@ function rulesGuide(g){
     <li>Si sale el número de una región, cada puesto vecino cobra un material y cada bolsa cobra dos.</li>
     <li>${tableRules} También puedes enviar ofertas a otros jugadores.</li>
     <li>Las rutas abren nuevos cruces. Cada puesto vale 1 de influencia y cada bolsa vale 2. Cada distinción vale 2.</li>
-    <li>Con un 7, quien tiene ocho materiales o más descarta la mitad, redondeando hacia abajo. Mueve al Auditor para bloquear una región y, si puedes, toma un material de un rival vecino.</li>
+    <li>Con un 7, quien tiene ocho materiales o más descarta la mitad, redondeando hacia abajo. Mueve al Dragón vigía para bloquear una región y, si puedes, toma un material de un rival vecino.</li>
     <li>Las cartas de acción se pueden jugar a partir de tu siguiente turno, tras resolver la tirada. Juega como máximo una por turno. El prestigio cuenta desde la compra y los objetivos secretos al completar la victoria.</li>
     ${g?.map.lanes?.length?'<li>Construye una nave desde el puerto de salida para explorar una isla. Después puedes fundar un puesto en el desembarcadero. Al mejorar un puesto, elige la especialización de su bolsa.</li>':''}
     ${g?.rules.contracts?'<li>Si tienes un puesto o bolsa en un puerto habilitado, puedes entregar la carga de un contrato para ganar monedas e influencia.</li>':''}
@@ -604,7 +604,7 @@ function coach(g){
     :g.phase==='roll'
     ?['Tira los dados','Mira qué regiones coinciden con el resultado y revisa qué llegó al almacén.','[data-act=roll]']
     :g.phase==='audit'||card==='audit'
-    ?['Mueve al Auditor','Elige una región para bloquear su producción. Si un rival tiene un puesto vecino, puedes quitarle un material.','[data-tile]']
+    ?['Mueve al Dragón vigía','Elige una región para bloquear su producción. Si un rival tiene un puesto vecino, puedes quitarle un material.','[data-tile]']
     :g.free&&g.moves.route.length
     ?['Tienes rutas gratuitas',`Te quedan ${g.free}. Construye antes de ceder el turno.`,'[data-pick=route]']
     :!selected&&g.shipments.some(Boolean)
@@ -684,7 +684,7 @@ function game(g,change){
     setupRoute:'Selecciona un tramo junto a tu puesto.',
     roll:'Tira los dados para iniciar la producción.',
     build:buildMessage,
-    audit:'Selecciona una región para mover al Auditor.',
+    audit:'Selecciona una región para mover al Dragón vigía.',
     discard:'Esperando los descartes.'
   }[g.phase]);
   const ownedSpecialties=Object.values(g.buildings).flatMap(b=>b.p===me&&b.specialty?[specializations[b.specialty]?.name]:[]);
