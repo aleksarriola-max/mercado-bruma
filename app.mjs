@@ -760,6 +760,7 @@ function render(change){
   showConnection(connectionLost);
   const focused=document.activeElement;
   const control=app.contains(focused)&&focused?.closest('.board-pane,.turn-guide')?focused.dataset:null;
+  const focusedPicker=control&&focused.matches('select[name=crossing],select[name=route-choice],select[name=specialty]')?focused.name:null;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
   const dragonLandingDelay=drawIsland(change);
@@ -768,7 +769,8 @@ function render(change){
     const {act:turnControl,local:tool}=control;
     const sameControl=turnControl?app.querySelector(`[data-act="${turnControl}"]:enabled`)
       :tool?app.querySelector(`[data-local="${tool}"]:enabled`):null;
-    sameControl?.focus({preventScroll:true});
+    const samePicker=focusedPicker?app.querySelector(`select[name="${focusedPicker}"]:enabled`):null;
+    (sameControl??samePicker)?.focus({preventScroll:true});
   }
   clock();
   return dragonLandingDelay;

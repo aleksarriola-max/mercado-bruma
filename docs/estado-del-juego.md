@@ -100,3 +100,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Si el foco se pierde al cerrar la revisión y hay una lista de colocación disponible, enfocarla al reconectar. Si el foco está en otro control, respetarlo.
 - **Evidencia.** Chromium a 390 px, tres asientos privados y reloj de prueba adelantado 46 segundos durante el corte de red. Antes el foco quedaba en `BODY`. Después pasó a «Elegir tramo por lista». Flecha abajo seleccionó un tramo, llevó el foco a Confirmar y Enter guardó la ruta. Se verificó en el árbol de accesibilidad que el aviso tiene rol de estado. [Captura del foco](auditoria/foco-reconexion.webp)
 - **Pendiente.** Escuchar el aviso en un lector de pantalla y comprobar el recorrido en un dispositivo físico.
+
+## Ciclo 11 · Mantener el foco al actualizar la mesa
+
+- **Situación inicial.** Al cambiar la presencia de otro asiento, el tablero se redibujaba y el foco del selector de cruces desaparecía aunque la construcción seguía vigente.
+- **Criterio.** Conservar el foco del selector que se está usando si sigue disponible después de una actualización. Aplicar el mismo criterio a cruces, tramos y especializaciones.
+- **Evidencia.** En una sala privada de tres asientos en Chromium a 390 px, se eligió un cruce y se volvió a enfocar su lista. Se dejó que un invitado pasara a desconectado y se consultó la sala con su asiento para cambiar de nuevo su presencia. Se verificó que el navegador reemplazara el control. El foco pasó de perderse en `BODY` a quedarse en la lista con su selección. Dos pulsaciones de Tab y Enter confirmaron el puesto y abrieron la lista de rutas. Pasaron las 43 pruebas y la compilación estática. [Captura](auditoria/foco-cruce.webp)
+- **Pendiente.** Repetir la prueba de presencia con la lista de especializaciones abierta y comprobar el comportamiento de las listas nativas en un teléfono.
