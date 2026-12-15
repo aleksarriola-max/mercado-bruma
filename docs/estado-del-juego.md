@@ -107,3 +107,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Conservar el foco del selector que se está usando si sigue disponible después de una actualización. Aplicar el mismo criterio a cruces, tramos y especializaciones.
 - **Evidencia.** En una sala privada de tres asientos en Chromium a 390 px, se eligió un cruce y se volvió a enfocar su lista. Se dejó que un invitado pasara a desconectado y se consultó la sala con su asiento para cambiar de nuevo su presencia. Se verificó que el navegador reemplazara el control. El foco pasó de perderse en `BODY` a quedarse en la lista con su selección. Dos pulsaciones de Tab y Enter confirmaron el puesto y abrieron la lista de rutas. Pasaron las 43 pruebas y la compilación estática. [Captura](auditoria/foco-cruce.webp)
 - **Pendiente.** Repetir la prueba de presencia con la lista de especializaciones abierta y comprobar el comportamiento de las listas nativas en un teléfono.
+
+## Ciclo 12 · Ayuda accesible de especialización
+
+- **Situación inicial.** El selector incluía el texto de ayuda en su nombre accesible. Pasaba de «Especialización La especialización se mantiene toda la partida» a «Especialización +1 M por embarque…» al elegir Portuaria.
+- **Criterio.** Mantener «Especialización» como nombre estable y asociar la ventaja como descripción. Conservar el foco y la elección si cambia la presencia de un invitado.
+- **Evidencia.** En Chromium a 390 px y movimiento reducido se cargó una sala privada de tres asientos con el turno de construcción en curso, un puesto propio y materiales para mejorarlo. Se eligió Portuaria y se reactivó la presencia de otro asiento por HTTP. Se comprobó que el selector fue reemplazado, conservó el foco y la opción, y expuso la ventaja como descripción. Tab, Tab y Enter confirmaron la obra y el servidor guardó la especialización. [Captura](auditoria/ayuda-especializacion.webp)
+- **Pendiente.** Escuchar el nombre y la descripción con un lector de pantalla y comprobar la apertura del selector en un teléfono físico.
