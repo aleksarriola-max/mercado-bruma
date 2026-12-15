@@ -63,9 +63,14 @@ export function createSound(){
     await unlock();
     if(settings[channel]&&channel==='effects')play({trade:true});
   }
-  function play(change){
+  function play(change,dragonLandingDelay=0){
     if(!change||!settings.effects||document.hidden||context?.state!=='running')return;
     const now=context.currentTime+.015;
+    if(change.auditor){
+      const landing=now+dragonLandingDelay;
+      voice(effectsBus,38,landing,.34,.34,'triangle');
+      voice(effectsBus,50,landing+.06,.21,.15,'sine');
+    }
     const notes=change.victory?[55,60,64,67,72]
       :change.trade?[67,74,79]
       :change.buildings?.length||change.routes?.length?[48,57]
