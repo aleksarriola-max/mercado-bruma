@@ -108,7 +108,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
   const shadowGeometry=own(new T.CircleGeometry(1,10));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stage,world,dynamic,layout,mapKey,piecesKey,projection=[];
-  let boats=[],effects=[],departure=null,victoryOrbit=null;
+  let boats=[],effects=[],departure=null,victoryOrbit=null,productionFocus=null;
   let initialPolar=.76,angle=-.43,polar=initialPolar,zoom=1,animation=0,lastFrame=-Infinity;
   let width=0,depth=0,viewDirty=true;
   const vector=new T.Vector3();
@@ -316,6 +316,14 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       viewDirty=true;
       if(t===1)victoryOrbit=null;
     }
+    let focusScale=1;
+    if(productionFocus){
+      const elapsed=time-productionFocus.start;
+      const progress=clampBoard(elapsed/1300,0,1);
+      focusScale+=.12*Math.sin(Math.PI*progress)**2;
+      viewDirty=true;
+      if(progress===1)productionFocus=null;
+    }
     if(viewDirty){
       const dx=Math.sin(angle)*Math.sin(polar),dy=Math.cos(polar),dz=Math.cos(angle)*Math.sin(polar);
       camera.position.set(dx,targetY+dy,dz);
@@ -330,7 +338,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       }
       // Center the initial placement on the mainland while the islands are unavailable.
       const placing=stage.classList.contains('placing-post')&&width<600;
-      distance/=zoom*(placing?1.12:1);
+      distance/=zoom*focusScale*(placing?1.12:1);
       camera.position.set(dx*distance,targetY+dy*distance,dz*distance);
       camera.updateMatrixWorld();
     }
@@ -372,15 +380,17 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
   }
   const controls={
-    move(dx,dy){victoryOrbit=null;angle-=dx*.008;polar=clampBoard(polar-dy*.009,.12,1.06);viewDirty=true;repaint(performance.now());},
-    scale(delta){zoom=clampBoard(zoom+delta,.82,1.34);viewDirty=true;repaint(performance.now());},
-    reset(){victoryOrbit=null;angle=-.43;polar=initialPolar;zoom=1;viewDirty=true;repaint(performance.now());}
+    move(dx,dy){victoryOrbit=null;productionFocus=null;angle-=dx*.008;polar=clampBoard(polar-dy*.009,.12,1.06);viewDirty=true;repaint(performance.now());},
+    scale(delta){productionFocus=null;zoom=clampBoard(zoom+delta,.82,1.34);viewDirty=true;repaint(performance.now());},
+    reset(){victoryOrbit=null;productionFocus=null;angle=-.43;polar=initialPolar;zoom=1;viewDirty=true;repaint(performance.now());}
   };
   function onMotionChange(){
     if(!stage)return;
     if(motion.matches){
       victoryOrbit=null;
       departure=null;
+      productionFocus=null;
+      viewDirty=true;
     }
     repaint(performance.now());
     if(!motion.matches&&!animation)animation=requestAnimationFrame(frame);
@@ -391,6 +401,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(animation)cancelAnimationFrame(animation);
     animation=0;
     stage=null;
+    productionFocus=null;
   }
   function mount(host,game,markers,preview,change){
     releaseStage();
@@ -429,6 +440,15 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     host.classList.add('has-3d');
     observer.observe(host);
     resize();
+    const produced=game.production??[];
+    if(change?.rolled&&!change.victory&&!motion.matches&&!preview&&zoom===1&&produced.length>0&&produced.length<=3){
+      const regions=projection.filter(marker=>produced.includes(marker.region));
+      const points=regions.map(({x,y,z})=>vector.set(x,y,z).project(camera).clone());
+      const clustered=points.length===produced.length&&points.every(point=>
+        Math.abs(point.x)<.55&&Math.abs(point.y)<.55&&
+        points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
+      if(clustered)productionFocus={start:performance.now()+680};
+    }
     let drag=null;
     host.addEventListener('pointerdown',event=>{
       if(event.button!==0||event.target.closest('button'))return;
