@@ -16,7 +16,7 @@ export const objectives = [
   ['Nueva frontera','Mantén cuatro edificios en el mapa.']
 ];
 export const actionCards={
-  audit:{name:'Auditoría',effect:'Mueve al Auditor. Si hay rivales elegibles junto a la región, elige a uno y toma al azar un material de su mano.'},
+  audit:{name:'Auditoría',effect:'Mueve al Dragón vigía. Si hay rivales elegibles junto a la región, elige a uno y toma al azar un material de su mano.'},
   corner:{name:'Acaparamiento',effect:'Elige un material. Cada rival te entrega todas las unidades que tenga de ese material.'},
   windfall:{name:'Bonanza',effect:'Toma dos unidades de tu elección. Pueden ser iguales si hay existencias.'},
   roads:{name:'Infraestructura',effect:'Construye hasta dos tramos gratuitos en ubicaciones válidas durante este turno.'}
@@ -350,7 +350,7 @@ export function cardAvailability(s,p,card){
   if(s.winner!==null)return 'La partida terminó.';
   if(card.turn>=s.turn)return 'Podrás jugarla en tu próximo turno.';
   if(s.active!==p)return 'Es el turno de otra colonia.';
-  if(s.phase!=='build')return 'Resuelve la tirada y al Auditor antes de jugarla.';
+  if(s.phase!=='build')return 'Resuelve la tirada y al Dragón vigía antes de jugarla.';
   if(s.used)return 'Ya jugaste una carta de acción en este turno.';
   if(card.kind==='roads'&&!legal(s,p,'route').length)return 'Necesitas al menos un tramo disponible.';
   if(card.kind==='windfall'&&s.bank&&s.bank.reduce((sum,n)=>sum+n,0)<2)return 'La reserva debe tener al menos dos unidades.';
@@ -440,15 +440,17 @@ function roll(s,p,rng){
   const season=seasonAt(s);
   for(const [id,t] of s.map.tiles.entries()){
     if(t.n!==n||id===s.auditor)continue;
-    producing.push(id);
+    let occupied=false;
     for(const v of t.vs){
       const b=s.buildings[v];
       if(b){
+        occupied=true;
         const bonus=b.specialty==='agriculture'&&[1,2].includes(t.g)||b.specialty==='industry'&&[3,4].includes(t.g);
         const yieldBonus=season==='harvest'&&t.g===1||season==='rain'&&t.g===0;
         demand[b.p][t.g]+=b.level+Number(bonus)+Number(yieldBonus);
       }
     }
+    if(occupied)producing.push(id);
   }
   const cleared=goods.map((_,g)=>{
     const amounts=demand.map(row=>row[g]);
@@ -485,7 +487,7 @@ function audit(s,p,a,rng){
     const g=pool[Math.floor(rng()*pool.length)];
     hand[g]--;s.players[p].hand[g]++;
   }
-  note(s,`${s.players[p].name} movió al Auditor.`);
+  note(s,`${s.players[p].name} movió al Dragón vigía.`);
   s.phase='build';
 }
 function objective(s,p,c){
@@ -579,7 +581,7 @@ export function apply(previous,p,a,rng){
     } else if(a.type==='roll'){
       check(s.phase==='roll','Ahora no puedes tirar.');roll(s,p,rng);
     } else if(a.type==='move'){
-      check(s.phase==='audit','El Auditor no se mueve ahora.');audit(s,p,a,rng);
+      check(s.phase==='audit','El Dragón vigía no se mueve ahora.');audit(s,p,a,rng);
     } else {
       check(s.phase==='build','Completa la fase actual.');
       if(a.type==='buy'||a.type==='sell'){
