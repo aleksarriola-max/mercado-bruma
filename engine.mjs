@@ -500,7 +500,7 @@ function objective(s,p,c){
     owned(s,p).length>=4
   ][Number(c.kind.slice('objective'.length))];
 }
-export function apply(previous,p,a,rng){
+export function apply(previous,p,a,rng,now=Date.now()){
   const s=structuredClone(previous), player=s.players[p];
   check(player&&s.winner===null,'La partida terminó.');
   const hand=player.hand;
@@ -510,7 +510,7 @@ export function apply(previous,p,a,rng){
     s.discard[p]=0;
     if(!s.discard.some(Boolean))s.phase='audit';
   } else if(a.type==='accept'||a.type==='decline'||a.type==='cancel'){
-    const offer=s.offers.find(o=>o.id===a.id&&(a.type==='cancel'?o.from===p:o.to===p)&&o.until>Date.now());
+    const offer=s.offers.find(o=>o.id===a.id&&(a.type==='cancel'?o.from===p:o.to===p)&&o.until>now);
     check(s.phase==='build'&&offer,'La oferta ya no está disponible.');
     if(a.type==='accept'){
       const from=s.players[offer.from];
@@ -525,11 +525,11 @@ export function apply(previous,p,a,rng){
     check(s.phase==='build'&&s.players[a.to]&&a.to!==p&&(p===s.active||a.to===s.active),'Negocia con quien tiene el turno.');
     check(validBundle(a.give)&&validBundle(a.get)&&a.give.every((v,i)=>!v||!a.get[i])&&canPay(hand,a.give)&&(!s.bank||(!a.give[5]&&!a.get[5])),'Revisa las dos partes del intercambio.');
     if(a.counter!==undefined){
-      check(s.offers.some(o=>o.id===a.counter&&o.to===p&&o.from===a.to&&o.until>Date.now()),'La oferta original ya no está disponible.');
+      check(s.offers.some(o=>o.id===a.counter&&o.to===p&&o.from===a.to&&o.until>now),'La oferta original ya no está disponible.');
     }
-    s.offers=s.offers.filter(o=>o.until>Date.now()&&o.id!==a.counter&&!(o.from===p&&o.to===a.to));
+    s.offers=s.offers.filter(o=>o.until>now&&o.id!==a.counter&&!(o.from===p&&o.to===a.to));
     if(player.bot)player.lastOfferRound=s.round;
-    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:Date.now()+(player.bot?15000:45000)});
+    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:now+(player.bot?15000:45000)});
   } else {
     check(p===s.active,'Es el turno de otra colonia.');
     if(a.type==='bot-barter'){
@@ -749,7 +749,7 @@ function pairedClassicTrade(s,p,goals){
   }
   return null;
 }
-export function automatic(s,p,decision=0){
+export function automatic(s,p,decision=0,now=Date.now()){
   const player=s.players[p];
   const {hand}=player;
   const profile=botProfiles[player.role];
@@ -810,7 +810,7 @@ export function automatic(s,p,decision=0){
   if(decision>=(profile&&level==='easy'?6:13))return {type:'end'};
   const shipment=s.freight.findIndex((_,i)=>canShip(s,p,i));
   if(shipment>=0)return {type:'ship',at:shipment};
-  const response=botOfferResponse(s,i=>i===p);
+  const response=botOfferResponse(s,i=>i===p,now);
   if(response)return response.intent;
   const playable=playerCard(s,p);
   if(playable?.kind==='audit')return {type:'play',kind:'audit',...auditChoice()};
@@ -871,7 +871,7 @@ export function automatic(s,p,decision=0){
     ?s.freight.find(o=>o.owner===null&&player.deliveries<2&&exportPort(s,p,o)&&o.cargo.reduce((n,x,i)=>n+Math.max(0,x-hand[i]),0)===1)
     :null;
   const recipe=shipmentGoal?.cargo??(navalGoal?cost.fleet:cost[goal?.type])??cost.card;
-  const proposal=tradeProposal(s,p,recipe,profile);
+  const proposal=tradeProposal(s,p,recipe,profile,now);
   if(proposal)return proposal;
   if(s.bank){
     const exchange=pairedClassicTrade(s,p,goals);

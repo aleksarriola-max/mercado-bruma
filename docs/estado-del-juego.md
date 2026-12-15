@@ -114,3 +114,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Mantener «Especialización» como nombre estable y asociar la ventaja como descripción. Conservar el foco y la elección si cambia la presencia de un invitado.
 - **Evidencia.** En Chromium a 390 px y movimiento reducido se cargó una sala privada de tres asientos con el turno de construcción en curso, un puesto propio y materiales para mejorarlo. Se eligió Portuaria y se reactivó la presencia de otro asiento por HTTP. Se comprobó que el selector fue reemplazado, conservó el foco y la opción, y expuso la ventaja como descripción. Tab, Tab y Enter confirmaron la obra y el servidor guardó la especialización. [Captura](auditoria/ayuda-especializacion.webp)
 - **Pendiente.** Escuchar el nombre y la descripción con un lector de pantalla y comprobar la apertura del selector en un teléfono físico.
+
+## Ciclo 13 · Vencimiento reproducible de ofertas privadas
+
+- **Situación inicial.** La sala usaba su reloj para los turnos y la automatización, mientras que el motor y la vista consultaban el reloj del sistema para las ofertas. Una prueba con hora fija mostraba una fecha de vencimiento distinta de los 45 segundos que correspondían.
+- **Criterio.** Calcular y verificar el vencimiento con la misma hora que usa la sala. Tras reiniciar, la oferta debe aparecer un milisegundo antes del límite y desaparecer en el límite. Intentar aceptarla en ese momento debe dejar intactos la mano y el número de jugadas.
+- **Evidencia.** `node --test --test-isolation=none --test-name-pattern='Una oferta restaurada' test/rooms.test.mjs` pasó con un reloj controlado. La prueba crea una oferta, arranca otro servidor a partir de la partida guardada y verifica visibilidad, presencia y rechazo al vencer. Se conservaron los vencimientos absolutos en los archivos de partida.
+- **Pendiente.** Verificar el guardado y el reintento ante un fallo de escritura del servidor.

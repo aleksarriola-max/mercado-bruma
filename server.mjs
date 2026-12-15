@@ -34,7 +34,7 @@ function touch(r,now){
 }
 function act(r,p,a,now,rng){
   const old=r.game;
-  r.game=apply(old,p,a,rng);
+  r.game=apply(old,p,a,rng,now);
   r.seq++;
   if(old.active!==r.game.active||old.phase!==r.game.phase||old.turn!==r.game.turn||old.step!==r.game.step){
     r.decisions=0;
@@ -134,16 +134,16 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         let player,intent,timedOut=false;
         if(s.phase==='discard'){
           player=s.discard.findIndex((n,i)=>n&&(auto(i)||time>=room.deadline));
-          if(player>=0)intent=automatic(s,player);
+          if(player>=0)intent=automatic(s,player,0,time);
         }else{
           const response=botOfferResponse(s,auto,time);
           player=response?.player??s.active;
           if(response)intent=response.intent;
           else if(auto(player)){
-            if(time>=room.deadline||!awaitingBotTrade(s,time))intent=automatic(s,player,room.decisions);
+            if(time>=room.deadline||!awaitingBotTrade(s,time))intent=automatic(s,player,room.decisions,time);
           }else if(time>=room.deadline){
             timedOut=true;
-            intent=s.phase==='build'?{type:'end'}:automatic(s,player);
+            intent=s.phase==='build'?{type:'end'}:automatic(s,player,0,time);
           }
         }
         if(intent){
@@ -180,7 +180,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         const room={code,size:size===3?3:4,rules,seats:[seat],last:time,seq:0};
         if(solo)start(room,time,rng);
         commit(room);
-        return json(res,200,{token:seat.token,room:view(room,0)});
+        return json(res,200,{token:seat.token,room:view(room,0,time)});
       }
       if(req.method==='POST'&&path==='/api/join'){
         const {name,code,color,avatar}=await input(req);
@@ -193,7 +193,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         room.last=seat.last;
         room.seq++;
         commit(room);
-        return json(res,200,{token:seat.token,room:view(room,room.seats.length-1)});
+        return json(res,200,{token:seat.token,room:view(room,room.seats.length-1,time)});
       }
       const match=/^\/api\/room\/([A-F0-9]{6})(\/action)?$/.exec(path);
       if(!match)return json(res,404,{error:'Página desconocida.'});
@@ -220,10 +220,10 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       }
       if(reading){
         if(dataDirectory&&time-(room.savedAt??0)>3600000)commit(room);
-        return json(res,200,view(room,p));
+        return json(res,200,view(room,p,time));
       }
       if(typeof a.key!=='string'||!a.key||a.key.length>80)throw Error('Identificador de acción inválido.');
-      if(seat.seen.has(a.key))return json(res,200,view(room,p));
+      if(seat.seen.has(a.key))return json(res,200,view(room,p,time));
       if(a.expected&&room.game&&['turn','phase','step'].some(key=>a.expected[key]!==room.game[key])){
         return json(res,409,{error:'El turno cambió. Revisa la mesa antes de repetir la jugada.'});
       }
@@ -238,7 +238,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       accepted.seen.add(a.key);
       if(accepted.seen.size>512)accepted.seen.delete(accepted.seen.values().next().value);
       commit(next);
-      return json(res,200,view(next,p));
+      return json(res,200,view(next,p,time));
     }catch(error){
       return json(res,error.status??400,{error:error.message});
     }

@@ -202,3 +202,35 @@ test('Un archivo con una partida incompleta queda aislado de las salas sanas',as
   assert.equal((await call(restarted,'/api/room/'+damaged.room.code,undefined,damaged.token)).status,401);
   assert.equal(await readFile(path,'utf8'),content);
 });
+
+test('Una oferta restaurada vence según el reloj de la sala',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-reloj-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const {game,seats,rng}=routeTable();
+  game.players[0].hand[0]=2;
+  game.players[1].hand[1]=2;
+  const code='AB1234',path='/api/room/'+code;
+  let time=1_850_000_000_000;
+  const options={dataDirectory:directory,now:()=>time,rng,tickMs:0};
+  await writeFile(join(directory,code+'.json'),JSON.stringify({game,seats,code,last:time,seq:0}));
+  const service=createMercadoServer(options);
+  const proposed=await call(service,path+'/action',{
+    type:'offer',to:1,give:[1,0,0,0,0,0],get:[0,1,0,0,0,0],key:'ofrecer-madera'
+  },seats[0].token);
+  assert.equal(proposed.status,200);
+  const [offer]=proposed.room.game.offers;
+  assert.equal(offer.until,time+45000);
+  time=offer.until-1;
+  const restarted=createMercadoServer(options);
+  const before=await call(restarted,path,undefined,seats[1].token);
+  assert.deepEqual(before.room.game.offers,[offer]);
+  assert.equal(before.room.seats[1].online,true);
+  time=offer.until;
+  const expired=await call(restarted,path,undefined,seats[1].token);
+  assert.deepEqual(expired.room.game.offers,[]);
+  const rejected=await call(restarted,path+'/action',{type:'accept',id:offer.id,key:'aceptar-tarde'},seats[1].token);
+  assert.equal(rejected.status,400);
+  const after=await call(restarted,path,undefined,seats[1].token);
+  assert.equal(after.room.seq,proposed.room.seq);
+  assert.deepEqual(after.room.game.players[1].hand,before.room.game.players[1].hand);
+});
