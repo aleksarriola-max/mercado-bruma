@@ -440,15 +440,17 @@ function roll(s,p,rng){
   const season=seasonAt(s);
   for(const [id,t] of s.map.tiles.entries()){
     if(t.n!==n||id===s.auditor)continue;
-    producing.push(id);
+    let occupied=false;
     for(const v of t.vs){
       const b=s.buildings[v];
       if(b){
+        occupied=true;
         const bonus=b.specialty==='agriculture'&&[1,2].includes(t.g)||b.specialty==='industry'&&[3,4].includes(t.g);
         const yieldBonus=season==='harvest'&&t.g===1||season==='rain'&&t.g===0;
         demand[b.p][t.g]+=b.level+Number(bonus)+Number(yieldBonus);
       }
     }
+    if(occupied)producing.push(id);
   }
   const cleared=goods.map((_,g)=>{
     const amounts=demand.map(row=>row[g]);

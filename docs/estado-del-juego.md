@@ -65,3 +65,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Identificar la región mediante una marca y un texto persistente en ambos mapas, anunciar el bloqueo en el nombre del terreno y reservar los destinos seleccionables al jugador activo.
 - **Evidencia.** Chromium en escala de grises y movimiento reducido a 320, 390 y 1440 px. Se verificó una región con marca × y aviso de producción bloqueada en los tres casos, con cero destinos durante el turno rival. [Captura de ambos mapas](auditoria/region-custodiada.webp)
 - **Pendiente.** Probar los avisos con un lector de pantalla y una persona nueva. El próximo ciclo puede revisar las invariantes del Dragón vigía durante la producción y la selección de víctimas.
+
+## Ciclo 6 · Producción y protección del Dragón vigía
+
+- **Situación inicial.** El motor podía incluir una región vacía en la lista que resalta el tablero si otra región del mismo material producía. Se reprodujo en Mercado y Reserva clásica con tres regiones del mismo material y número.
+- **Criterio.** Señalar la región libre que produjo y excluir la región vacía y la custodiada. Verificar que el Dragón amistoso pueda posarse sin tomar materiales de un rival protegido.
+- **Evidencia.** Las dos regresiones pasaron de dos regiones señaladas a una. También comprobaron las manos y la reserva. La prueba de protección confirmó que el destino cambia y las manos se conservan. Cuatro bots y 12 semillas por modalidad dieron los mismos resultados de referencia. Mercado quedó en 52/531 turnos sin acción y mediana 44,5. Reserva clásica quedó en 349/1040 y mediana 85,5.
+- **Pendiente.** Complementar la muestra de bots con partidas humanas. El siguiente ciclo puede verificar que una jugada rechazada se pueda retomar sin perder su selección.
