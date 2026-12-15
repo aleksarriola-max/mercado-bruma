@@ -58,3 +58,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Dar al aterrizaje un golpe grave de dos tonos. En 3D debe coincidir con el final del vuelo. En el mapa ilustrado y con movimiento reducido debe acompañar la aparición inmediata. Respetar el ajuste de efectos y mantener silencio al recargar.
 - **Evidencia.** La prueba automatizada comprueba el momento del sonido, silencio con efectos desactivados o pestaña oculta y ausencia de sonido sin una jugada. Chromium a 390 px registró tonos programados a 1,50 y 1,56 segundos en 3D, y a 0,015 y 0,075 segundos con movimiento reducido. Ambos casos registraron cero tonos al recargar.
 - **Pendiente.** Escuchar el volumen y el timbre con jugadores en teléfonos y altavoces físicos. El próximo ciclo puede revisar cómo se indica la región bloqueada sin depender del color.
+
+## Ciclo 5 · Región custodiada sin depender del color
+
+- **Situación inicial.** En el tablero ilustrado el nombre accesible del terreno omitía el bloqueo. El tablero ofrecía 18 destinos durante el turno rival simulado, mientras que el tablero 3D no ofrecía ninguno. Los tres tamaños comprobados carecían de un texto visible persistente fuera del mapa.
+- **Criterio.** Identificar la región mediante una marca y un texto persistente en ambos mapas, anunciar el bloqueo en el nombre del terreno y reservar los destinos seleccionables al jugador activo.
+- **Evidencia.** Chromium en escala de grises y movimiento reducido a 320, 390 y 1440 px. Se verificó una región con marca × y aviso de producción bloqueada en los tres casos, con cero destinos durante el turno rival. [Captura de ambos mapas](auditoria/region-custodiada.webp)
+- **Pendiente.** Probar los avisos con un lector de pantalla y una persona nueva. El próximo ciclo puede revisar las invariantes del Dragón vigía durante la producción y la selección de víctimas.

@@ -75,7 +75,7 @@ function islandMarkers(host,g){
     overlay.append(element);
     markers.push({element,...position});
   };
-  const canAudit=g.phase==='audit'&&g.active===room.me||card==='audit';
+  const canAudit=g.active===room.me&&(g.phase==='audit'||card==='audit');
   const setup=g.phase==='setupPost'||g.phase==='setupRoute';
   const type=setup?(g.phase==='setupPost'?'post':'route'):selected;
   const hand=g.players[room.me].hand;
@@ -85,9 +85,9 @@ function islandMarkers(host,g){
     const audit=canAudit&&!blocked&&tile.g!==-2;
     const attributes={region:i,gather:tile.g>=0&&tile.vs.some(v=>g.buildings[v]?.p===room.me)?tile.g:''};
     Object.assign(attributes,audit?{tile:i}:{inspect:''});
-    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · custodiado por el Dragón vigía':'');
+    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
     button('island-token'+(blocked?' island-audit auditor-piece':'')+([6,8].includes(tile.n)?' island-hot':''),
-      label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}`,attributes,{region:i});
+      label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${blocked?'<b class="blocked-symbol" aria-hidden="true">×</b>':''}${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}`,attributes,{region:i});
   });
   for(const {e,g:kind} of g.map.ports){
     if(kind===-2)continue;
@@ -439,14 +439,15 @@ function map(g){
     ...g.map,edges:g.map.edges.filter(edge=>island===undefined?edge.tiles.every(i=>!g.map.tiles[i].island):edge.tiles.includes(island))
   })).join('');
   const {plane,upright,left,top,width,height,depth}=mapCamera(g.map.vertices);
-  const targets=g.phase==='audit'||card==='audit';
+  const targets=g.active===room.me&&(g.phase==='audit'||card==='audit');
   const line=(e,style,extra='')=>`<line x1="${g.map.vertices[e.a].x}" y1="${g.map.vertices[e.a].y}" x2="${g.map.vertices[e.b].x}" y2="${g.map.vertices[e.b].y}" class="${style}" ${extra}/>`;
   const focus='tabindex="0" role="button"';
   const tiles=g.map.tiles.map((t,i)=>{
     const j=t.g<0?5:t.g;
-    const trigger=targets&&i!==g.auditor&&t.g!==-2;
+    const blocked=i===g.auditor;
+    const trigger=targets&&!blocked&&t.g!==-2;
     const label=(t.g===-2?t.island+' · sin explorar':goods[t.g]??'Tierras yermas')+(t.n?' · '+t.n:'')
-      +(freightRoute?.origin===i?' · Origen del contrato':'');
+      +(freightRoute?.origin===i?' · Origen del contrato':'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
     const column=j%3,row=Math.floor(j/3);
     return `<g class="tile ${trigger?'target':''}" transform="translate(${t.x} ${t.y})" data-region="${i}" data-gather="${t.vs.some(v=>g.buildings[v]?.p===room.me)&&t.g>=0?t.g:''}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${label}"`:`data-inspect ${focus} aria-label="${label}"`}>
     <g transform="scale(${t.island?39/55:1})" class="${t.g===-2?'fog-tile':''}"><polygon points="${landHex}" fill="${terrain[j]}"/>
@@ -458,7 +459,7 @@ function map(g){
     ${freightRoute?.origin===i?`<g transform="translate(-24 -18) ${upright}"><circle r="10" class="harbor-buoy"/><text y="4" class="port">O</text></g>`:''}
     <text x="0" y="-28" class="tile-crest">${t.g===-2?'?':j===5?'≈':glyph[j]}</text>
     ${t.n?`<g transform="translate(0 12) ${upright}"><circle r="14" class="chip"/><text y="4" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="10" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text></g>`:''}
-    ${g.auditor===i?`<g transform="translate(21 -19) ${upright}" class="auditor-piece"><circle r="12" fill="#381f37"/><text y="4" class="auditor">D</text></g>`:''}</g>`;
+    ${blocked?`<g transform="translate(21 -19) ${upright}" class="auditor-piece" aria-hidden="true"><path d="M-14 0L0 -14 14 0 0 14Z" fill="#381f37" stroke="#fff1d2" stroke-width="2"/><text y="5" class="auditor" font-size="16">×</text></g>`:''}</g>`;
   }).join('');
   const ports=g.map.ports.filter(port=>port.g!==-2).map(({g:j,e:id})=>{
     const e=g.map.edges[id],a=g.map.vertices[e.a],b=g.map.vertices[e.b],t=g.map.tiles[e.tiles[0]],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
@@ -671,6 +672,9 @@ function game(g){
     ?rollReceipt.text:'';
   const me=room.me,p=g.players[me],active=g.active===me,build=active&&g.phase==='build';
   const owner=g.players[g.active];
+  const guarded=g.map.tiles[g.auditor];
+  const guardLocation=guarded?(goods[guarded.g]??guarded.island??'Tierras yermas')+
+    (guarded.n?' · '+guarded.n:''):'';
   const inventory=`<section class="inventory-dock" aria-label="Tu almacén"><span class="dock-title">Tu almacén</span><div class="inventory" data-inventory>${p.hand.slice(0,g.bank?5:6).map((n,i)=>`<div data-cargo="${i}" aria-label="${n} ${goods[i]??'monedas'}"><span class="good" style="--good:${terrain[i]??'#e0b955'}" aria-hidden="true">${glyph[i]}</span><b>${n}</b><small>${goods[i]??'Monedas'}</small></div>`).join('')}</div></section>`;
   const canPreview=preview&&active&&g.moves[preview.type]?.includes(preview.at);
   const placingPost=active&&(g.phase==='setupPost'||(build&&selected==='post'&&cost.post.every((n,i)=>p.hand[i]>=n)));
@@ -731,6 +735,7 @@ function game(g){
     <button type="button" data-local="map-reset" aria-label="Restablecer la cámara">Inicio</button>
     </div><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa">${['Oeste','Este','Vista aérea'][camera]}</button>
     ${sceneUnavailable?'':'<button type="button" data-local="map-style">Mapa 3D</button>'}</div></div>
+    ${guardLocation?`<p class="dragon-guard-status"><b aria-hidden="true">×</b> Producción bloqueada · ${esc(guardLocation)}</p>`:''}
     <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${crossingPicker}${routePicker}${confirmation}${inventory}</section>
   <aside class="side">${g.bank?reserve(g,build):`<section class="panel market" id="trade-panel" tabindex="-1" aria-label="Mercado"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} M por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}
   <section class="panel hand" tabindex="-1" aria-label="Construcción"><h2 class="construction-header">Construcción</h2>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
