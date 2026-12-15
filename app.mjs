@@ -1189,8 +1189,12 @@ async function poll(){
   try{
     const next=await request('room/'+current.code,undefined,current);
     if(session===current){
+      const interruptedPreview=connectionLost&&preview;
       showConnection(false);
       receive(next);
+      if(interruptedPreview&&!preview){
+        tell('La partida avanzó mientras estabas sin conexión. Se cerró la revisión de construcción.');
+      }
     }
   }catch(e){
     if(session!==current)return;
