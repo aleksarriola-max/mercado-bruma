@@ -18,6 +18,7 @@ const mime={'LICENSE':'text/plain; charset=utf-8','html':'text/html; charset=utf
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
 const onlineGrace=60000;
 const retention=7*24*3600000;
+const expired=(room,time)=>time-room.last>retention;
 const json=(res,code,body)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(body));
 
 async function input(req){
@@ -76,7 +77,7 @@ function openStore(directory,initialTime){
         console.error('Sala inválida conservada para recuperación:',file);
         continue;
       }
-      if(initialTime-room.last>retention){unlinkSync(filename(code));continue;}
+      if(expired(room,initialTime)){unlinkSync(filename(code));continue;}
       for(const seat of room.seats){
         seat.seen=new Set(seat.seen);
         seat.last=0;
@@ -114,7 +115,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
     const time=now();
     for(const [code,room] of rooms){
       try{
-        if(time-room.last>retention){remove(code);continue;}
+        if(expired(room,time)){remove(code);continue;}
         const s=room.game;
         if(!s||s.winner!==null||time<room.next||!connected(room,time))continue;
         const auto=i=>room.seats[i].bot||room.seats[i].missed>=2
@@ -173,9 +174,10 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       if(req.method==='POST'&&path==='/api/join'){
         const {name,code,color,avatar}=await input(req);
         const old=rooms.get(String(code).toUpperCase());
-        if(!old||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
+        const time=now();
+        if(!old||expired(old,time)||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
         const room=freshRoom(old);
-        const seat=makeSeat(name,now(),color,avatar);
+        const seat=makeSeat(name,time,color,avatar);
         room.seats.push(seat);
         room.last=seat.last;
         room.seq++;
@@ -190,8 +192,8 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       const a=writing?await input(req):null;
       const old=rooms.get(match[1]);
       const p=old?.seats.findIndex(seat=>!seat.bot&&seat.token===req.headers.authorization)??-1;
-      if(p<0)return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const time=now();
+      if(p<0||expired(old,time))return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const wasEmpty=!connected(old,time);
       const room=writing||wasEmpty?freshRoom(old):old;
       const seat=room.seats[p];

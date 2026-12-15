@@ -172,3 +172,13 @@ test('Una sala ilegible se conserva y las demás se recuperan al arrancar',async
   assert.equal(recovered.room.code,code);
   assert.equal(await readFile(damaged,'utf8'),'{"interrumpido":');
 });
+
+test('Una invitación y un asiento caducan aunque todavía no haya pasado el limpiador',async ()=>{
+  let time=1_850_000_000_000;
+  const server=createMercadoServer({tickMs:0,now:()=>time});
+  const host=await call(server,'/api/create',{name:'Luz',size:3});
+  const code=host.room.code;
+  time+=7*24*3600*1000+1;
+  assert.equal((await call(server,'/api/join',{name:'Sol',code})).status,400);
+  assert.equal((await call(server,'/api/room/'+code,undefined,host.token)).status,401);
+});
