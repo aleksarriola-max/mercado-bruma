@@ -18,6 +18,7 @@ const mime={'LICENSE':'text/plain; charset=utf-8','html':'text/html; charset=utf
 const timers={setupPost:45,setupRoute:30,roll:25,build:75,discard:40,audit:30};
 const onlineGrace=60000;
 const retention=7*24*3600000;
+const expired=(room,time)=>time-room.last>retention;
 const json=(res,code,body)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(body));
 
 async function input(req){
@@ -55,14 +56,28 @@ function freshRoom(room){
 }
 function openStore(directory,initialTime){
   const rooms=new Map();
+  const unreadable=new Set();
   const filename=code=>join(directory,code+'.json');
   if(directory){
     mkdirSync(directory,{recursive:true,mode:0o700});
     for(const file of readdirSync(directory)){
       if(!/^[A-F0-9]{6}\.json$/.test(file))continue;
-      const code=file.slice(0,6),room=JSON.parse(readFileSync(filename(code),'utf8'));
-      if(room.code!==code||!Array.isArray(room.seats))throw Error('Partida guardada inválida: '+file);
-      if(initialTime-room.last>retention){unlinkSync(filename(code));continue;}
+      const code=file.slice(0,6);
+      const saved=readFileSync(filename(code),'utf8');
+      let room;
+      try{
+        room=JSON.parse(saved);
+      }catch(error){
+        if(!(error instanceof SyntaxError))throw error;
+      }
+      if(room?.code!==code||!Number.isFinite(room.last)||!Array.isArray(room.seats)||
+        room.seats.length===0||room.seats.some(seat=>!seat||typeof seat.token!=='string'||
+          (seat.seen!==undefined&&!Array.isArray(seat.seen)))){
+        unreadable.add(code);
+        console.error('Sala inválida conservada para recuperación:',file);
+        continue;
+      }
+      if(expired(room,initialTime)){unlinkSync(filename(code));continue;}
       for(const seat of room.seats){
         seat.seen=new Set(seat.seen);
         seat.last=0;
@@ -72,11 +87,10 @@ function openStore(directory,initialTime){
     }
   }
   function commit(room){
-    room.savedAt=room.last;
     if(directory){
       const target=filename(room.code),temp=target+'.tmp';
       try{
-        writeFileSync(temp,JSON.stringify(room,(_,value)=>value instanceof Set?[...value]:value),
+        writeFileSync(temp,JSON.stringify({...room,savedAt:room.last},(_,value)=>value instanceof Set?[...value]:value),
           {mode:0o600,flush:true});
         renameSync(temp,target);
       }catch(cause){
@@ -84,23 +98,24 @@ function openStore(directory,initialTime){
         throw Object.assign(Error('No se pudo guardar la jugada. Vuelve a intentarlo.'),{status:503});
       }
     }
+    room.savedAt=room.last;
     rooms.set(room.code,room);
   }
   function remove(code){
     if(directory)unlinkSync(filename(code));
     rooms.delete(code);
   }
-  return {rooms,commit,remove};
+  return {rooms,commit,remove,hasCode:code=>rooms.has(code)||unreadable.has(code)};
 }
 
 export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickMs=250}={}){
-  const {rooms,commit,remove}=openStore(dataDirectory,now());
+  const {rooms,commit,remove,hasCode}=openStore(dataDirectory,now());
   const connected=(r,time)=>r.seats.some(seat=>!seat.bot&&seat.last>0&&time-seat.last<onlineGrace);
   function tick(){
     const time=now();
     for(const [code,room] of rooms){
       try{
-        if(time-room.last>retention){remove(code);continue;}
+        if(expired(room,time)){remove(code);continue;}
         const s=room.game;
         if(!s||s.winner!==null||time<room.next||!connected(room,time))continue;
         const auto=i=>room.seats[i].bot||room.seats[i].missed>=2
@@ -149,7 +164,7 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
         rules.botLevel=normalizeBotLevel(settings?.botLevel);
         rules.format=normalizeFormat(settings?.format);
         let code;
-        do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
+        do{code=randomBytes(3).toString('hex').toUpperCase();}while(hasCode(code));
         const seat=makeSeat(name,time,color,avatar);
         const room={code,size:size===3?3:4,rules,seats:[seat],last:time,seq:0};
         if(solo)start(room,time,rng);
@@ -159,9 +174,10 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       if(req.method==='POST'&&path==='/api/join'){
         const {name,code,color,avatar}=await input(req);
         const old=rooms.get(String(code).toUpperCase());
-        if(!old||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
+        const time=now();
+        if(!old||expired(old,time)||old.game||old.seats.length>=old.size)throw Error('La sala no existe o ya cerró el acceso.');
         const room=freshRoom(old);
-        const seat=makeSeat(name,now(),color,avatar);
+        const seat=makeSeat(name,time,color,avatar);
         room.seats.push(seat);
         room.last=seat.last;
         room.seq++;
@@ -176,8 +192,8 @@ export function createMercadoServer({dataDirectory,now=Date.now,rng=random,tickM
       const a=writing?await input(req):null;
       const old=rooms.get(match[1]);
       const p=old?.seats.findIndex(seat=>!seat.bot&&seat.token===req.headers.authorization)??-1;
-      if(p<0)return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const time=now();
+      if(p<0||expired(old,time))return json(res,401,{error:'Tu asiento ya no está disponible.'});
       const wasEmpty=!connected(old,time);
       const room=writing||wasEmpty?freshRoom(old):old;
       const seat=room.seats[p];
