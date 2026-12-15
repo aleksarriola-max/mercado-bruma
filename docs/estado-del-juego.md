@@ -142,3 +142,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Recuperar la revelación en la misma pestaña tras recargar. Usar el identificador de compra para encontrar la carta en la vista privada del jugador y borrar el identificador al mostrarla o al recibir un rechazo definitivo.
 - **Evidencia.** Chromium a 390 px y movimiento reducido, con tres asientos privados. El servidor guardó la compra y se retuvo su respuesta. Se recargó la página antes de que llegara. Antes se abría el tablero sin revelar la carta. Después se mostró al comprador y quedó disponible en su mano tras una segunda recarga. Se verificó una sola compra y que el rival no recibiera la identidad. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/carta-tras-recarga.webp)
 - **Pendiente.** Comprobar la reanudación cuando el navegador bloquea el almacenamiento de sesión. En ese caso la recuperación de la revelación se limita a la página abierta.
+
+## Ciclo 17 · Respetar el encuadre manual durante la producción
+
+- **Situación inicial.** Después de girar la cámara 3D, una tirada podía acercar el tablero por su cuenta si la producción se concentraba cerca del centro. La regresión reprodujo el cambio con un ángulo manual y una sola región productiva.
+- **Criterio.** Conservar el encuadre tras girar o acercar la cámara manualmente. Al pulsar «Inicio», recuperar el encuadre inicial y permitir el acercamiento de producción cuando corresponda.
+- **Evidencia.** `node --test --test-isolation=none test/board3d.test.mjs` reproduce una tirada con un reloj de animación controlado. También se probó una tirada de dos en Chromium a 840 px con una única región productiva. Su marcador se desplazó 0 puntos porcentuales tras girar y 1,24 tras pulsar «Inicio». Al girar con movimiento reducido el marcador también permaneció fijo. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/camara-manual.webp)
+- **Pendiente.** Probar giro y zoom en un teléfono físico durante una tirada de otra persona.

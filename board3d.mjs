@@ -154,7 +154,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
   let stage,world,dynamic,layout,mapKey,piecesKey,projection=[];
   let boats=[],cargoBoat=null,effects=[],departure=null,victoryOrbit=null,productionFocus=null;
   let initialPolar=.76,angle=-.43,polar=initialPolar,zoom=1,animation=0,lastFrame=-Infinity;
-  let width=0,depth=0,viewDirty=true;
+  let width=0,depth=0,viewDirty=true,manualView=false;
   const vector=new T.Vector3();
   const inverse=new T.Quaternion();
   const targetY=.35;
@@ -448,9 +448,32 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
   }
   const controls={
-    move(dx,dy){victoryOrbit=null;productionFocus=null;angle-=dx*.008;polar=clampBoard(polar-dy*.009,.12,1.06);viewDirty=true;repaint(performance.now());},
-    scale(delta){productionFocus=null;zoom=clampBoard(zoom+delta,.82,1.34);viewDirty=true;repaint(performance.now());},
-    reset(){victoryOrbit=null;productionFocus=null;angle=-.43;polar=initialPolar;zoom=1;viewDirty=true;repaint(performance.now());}
+    move(dx,dy){
+      manualView=true;
+      victoryOrbit=null;
+      productionFocus=null;
+      angle-=dx*.008;
+      polar=clampBoard(polar-dy*.009,.12,1.06);
+      viewDirty=true;
+      repaint(performance.now());
+    },
+    scale(delta){
+      manualView=true;
+      productionFocus=null;
+      zoom=clampBoard(zoom+delta,.82,1.34);
+      viewDirty=true;
+      repaint(performance.now());
+    },
+    reset(){
+      manualView=false;
+      victoryOrbit=null;
+      productionFocus=null;
+      angle=-.43;
+      polar=initialPolar;
+      zoom=1;
+      viewDirty=true;
+      repaint(performance.now());
+    }
   };
   function onMotionChange(){
     if(!stage)return;
@@ -491,6 +514,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
         angle=-.43;
         polar=initialPolar;
         zoom=1;
+        manualView=false;
       }
     }
     let dragonLandingDelay=0;
@@ -521,7 +545,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     observer.observe(host);
     resize();
     const produced=game.production??[];
-    if(change?.rolled&&!change.victory&&!motion.matches&&!preview&&zoom===1&&produced.length>0&&produced.length<=3){
+    if(change?.rolled&&!change.victory&&!motion.matches&&!preview&&!manualView&&produced.length>0&&produced.length<=3){
       const regions=projection.filter(marker=>produced.includes(marker.region));
       const points=regions.map(({x,y,z})=>vector.set(x,y,z).project(camera).clone());
       const clustered=points.length===produced.length&&points.every(point=>
