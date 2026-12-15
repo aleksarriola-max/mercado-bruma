@@ -1,4 +1,4 @@
-const cacheName='mercado-app-v31';
+const cacheName='mercado-app-v32';
 const shell=['./','./style.css','./app.mjs?v=ritmo','./engine.mjs?v=ritmo','./view.mjs?v=ritmo','./local.mjs?v=ritmo','./motion.mjs?v=ritmo','./sound.mjs?v=ritmo','./board3d.mjs?v=ritmo','./vendor/three.module.min.js','./vendor/three.core.min.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./offline.html','./art.css?v=ritmo','./art/bruma.jpg','./art/terrain.jpg','./art/mar-bruma.jpg','./art/cartas.png'];
 const assets=new Set(shell.map(path=>new URL(path,self.location.href).href));
 self.addEventListener('install',event=>{

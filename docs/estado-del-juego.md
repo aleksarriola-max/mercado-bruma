@@ -72,3 +72,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Señalar la región libre que produjo y excluir la región vacía y la custodiada. Verificar que el Dragón amistoso pueda posarse sin tomar materiales de un rival protegido.
 - **Evidencia.** Las dos regresiones pasaron de dos regiones señaladas a una. También comprobaron las manos y la reserva. La prueba de protección confirmó que el destino cambia y las manos se conservan. Cuatro bots y 12 semillas por modalidad dieron los mismos resultados de referencia. Mercado quedó en 52/531 turnos sin acción y mediana 44,5. Reserva clásica quedó en 349/1040 y mediana 85,5.
 - **Pendiente.** Complementar la muestra de bots con partidas humanas. El siguiente ciclo puede verificar que una jugada rechazada se pueda retomar sin perder su selección.
+
+## Ciclo 7 · Reintentar una mejora con especialización
+
+- **Situación inicial.** Si fallaba el guardado y el tablero se volvía a dibujar, se borraba la especialización elegida y el botón Confirmar quedaba desactivado.
+- **Criterio.** Mantener la especialización y su explicación en la revisión vigente. Cuando se normalice el guardado, permitir confirmar la misma obra.
+- **Evidencia.** Chromium a 390 px con toque emulado y movimiento reducido. En una mesa local en fase de construcción, se eligió mejorar un puesto y se seleccionó la especialización de puerto. Se provocó un fallo de escritura de la partida en `localStorage`, se confirmó y se cambió la cámara tras el aviso. Antes, el selector se vaciaba. Después, conservó la opción y dejó Confirmar habilitado. Al restaurar el guardado, se confirmó con Enter y se comprobó la especialización en la partida guardada. Pasaron las 43 pruebas y la compilación estática.
+- **Pendiente.** Probar la misma intención de construcción tras una desconexión real en sala privada y verificar que un turno vencido limpie la revisión.
