@@ -598,9 +598,9 @@ function coach(g){
     :!mine||g.phase==='discard'
     ?['Revisa tu producción','Toca los números del mapa para ver qué regiones producen. Las tiradas de tus rivales también pueden llenar tu almacén.','[data-inspect]']
     :g.phase==='setupPost'
-    ?['Funda tu puesto','Mira los números y los materiales de los cruces. Tener varios materiales cerca te da más opciones. Colocar el puesto inicial es gratis.','[data-place]']
+    ?['Funda tu puesto','Mira los números y los materiales de los cruces. Tener varios materiales cerca te da más opciones. Colocar el puesto inicial es gratis.','[name=crossing]']
     :g.phase==='setupRoute'
-    ?['Conecta tu puesto','Elige un tramo que apunte hacia un cruce donde puedas construir después. Esta ruta también es gratis.','[data-place]']
+    ?['Conecta tu puesto','Elige un tramo en el mapa o en la lista. Revisa el cruce al otro extremo y confirma tu ruta gratis.','[name=route-choice]']
     :g.phase==='roll'
     ?['Tira los dados','Mira qué regiones coinciden con el resultado y revisa qué llegó al almacén.','[data-act=roll]']
     :g.phase==='audit'||card==='audit'
@@ -665,6 +665,14 @@ function game(g,change){
     <select name="crossing"><option value="">Ver cruces disponibles</option>
     ${g.moves.post.map(id=>`<option value="${id}" ${preview?.at===id?'selected':''}>Cruce ${id+1} · ${siteProduction(g,id)||'Sin producción'}</option>`).join('')}
     </select></label>`:'';
+  const routePicker=active&&g.phase==='setupRoute'&&g.moves.route.length?`<label class="crossing-picker">Elegir tramo por lista
+    <select name="route-choice"><option value="">Ver tramos disponibles</option>
+    ${g.moves.route.map(id=>{
+      const {a,b}=g.map.edges[id];
+      const destination=a===g.anchor?b:a;
+      return `<option value="${id}" ${preview?.type==='route'&&preview.at===id?'selected':''}>Tramo ${id+1} · Cruce ${destination+1} · ${siteProduction(g,destination)||'Sin producción'}</option>`;
+    }).join('')}
+    </select></label>`:'';
   const freePlacement=g.phase!=='build'||preview?.type==='route'&&g.free;
   const chooseSpecialty=canPreview&&preview.type==='exchange'&&g.harvest;
   const specialtyPicker=chooseSpecialty?`<label class="specialty-picker">Especialización
@@ -710,7 +718,7 @@ function game(g,change){
     <button type="button" data-local="map-reset" aria-label="Restablecer la cámara">Inicio</button>
     </div><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa">${['Oeste','Este','Vista aérea'][camera]}</button>
     ${sceneUnavailable?'':'<button type="button" data-local="map-style">Mapa 3D</button>'}</div></div>
-    <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${crossingPicker}${confirmation}${inventory}</section>
+    <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${crossingPicker}${routePicker}${confirmation}${inventory}</section>
   <aside class="side">${g.bank?reserve(g,build):`<section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} M por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}
   <section class="panel hand" tabindex="-1" aria-label="Construcción"><h2 class="construction-header">Construcción</h2>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
   ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Los contratos costeros ordinarios salen de un puerto general o del producto principal. Para conectar O y P necesitas un edificio en cada extremo y tramos propios entre ambos. Los insulares requieren tu ruta marítima y un puesto en su muelle. Cada envío suma 1 de influencia.</p>${g.nextFreightRoute?`<p>Próxima ronda · ${freightEndpoints(g,g.nextFreightRoute)}</p>`:''}<div class="freight-list">${g.freight.map((order,index)=>freightCard(g,p,order,index)).join('')}</div></section>`:''}
@@ -801,14 +809,22 @@ async function share(){
   catch{modal('Invitar a la mesa',`<label>Enlace de invitación<input readonly value="${esc(url.href)}" onclick="this.select()"></label>`);}
 }
 document.addEventListener('change',event=>{
-  if(event.target.name!=='crossing')return;
-  if(event.target.value===''){
+  const {name,value}=event.target;
+  if(name!=='crossing'&&name!=='route-choice')return;
+  const type=name==='crossing'?'post':'route';
+  const at=Number(value);
+  const game=room?.game;
+  if(!game||game.active!==room.me)return;
+  if(value===''){
     preview=null;
     render();
-    app.querySelector('[name=crossing]')?.focus();
+    app.querySelector(`[name="${name}"]`)?.focus();
     return;
   }
-  activeMapTarget(`[data-type="post"][data-place="${event.target.value}"]`)?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  if(!game.moves[type]?.includes(at))return;
+  preview={type,at,fromList:name};
+  render();
+  app.querySelector('[data-local=placement-confirm]')?.focus();
 });
 document.addEventListener('input',event=>{
   if(event.target.name==='specialty'){
@@ -1013,18 +1029,20 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(d.local==='placement-cancel'){
-    const {at,type}=preview;
+    const {at,type,fromList}=preview;
     preview=null;
     render();
-    activeMapTarget(`[data-place="${at}"][data-type="${type}"]`)?.focus();
+    (fromList?app.querySelector(`[name="${fromList}"]`):
+      activeMapTarget(`[data-place="${at}"][data-type="${type}"]`))?.focus();
     return;
   }
   if(d.local==='placement-confirm'){
     const specialty=$('[name=specialty]')?.value;
-    if(preview&&await action({...preview,...(specialty?{specialty}:{})})){
+    const choice=preview&&{type:preview.type,at:preview.at};
+    if(choice&&await action({...choice,...(specialty?{specialty}:{})})){
       preview=null;
       render();
-      (activeMapTarget('[data-place]')??app.querySelector('[data-act=roll]')??app.querySelector('[data-act=end]'))?.focus();
+      (app.querySelector('[name=route-choice]')??activeMapTarget('[data-place]')??app.querySelector('[data-act=roll]')??app.querySelector('[data-act=end]'))?.focus();
     }
     return;
   }
