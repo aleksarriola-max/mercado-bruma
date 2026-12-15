@@ -54,6 +54,16 @@ function start(r,now,rng){
 function freshRoom(room){
   return {...room,seats:room.seats.map(seat=>({...seat,seen:new Set(seat.seen)}))};
 }
+function validSavedGame(game,seatCount){
+  if(game==null)return true;
+  return (Object.hasOwn(timers,game.phase)||game.phase==='finished')&&
+    Array.isArray(game.players)&&game.players.length===seatCount&&
+    game.players.every(player=>Array.isArray(player?.hand)&&Array.isArray(player.cards))&&
+    Number.isInteger(game.active)&&game.active>=0&&game.active<seatCount&&
+    [game.map?.tiles,game.map?.vertices,game.map?.edges,game.map?.ports,
+      game.deck,game.offers,game.prices,game.freight].every(Array.isArray)&&
+    game.rules&&game.routes&&game.buildings&&game.awards;
+}
 function openStore(directory,initialTime){
   const rooms=new Map();
   const unreadable=new Set();
@@ -72,7 +82,8 @@ function openStore(directory,initialTime){
       }
       if(room?.code!==code||!Number.isFinite(room.last)||!Array.isArray(room.seats)||
         room.seats.length===0||room.seats.some(seat=>!seat||typeof seat.token!=='string'||
-          (seat.seen!==undefined&&!Array.isArray(seat.seen)))){
+          (seat.seen!==undefined&&!Array.isArray(seat.seen)))||
+        !validSavedGame(room.game,room.seats.length)){
         unreadable.add(code);
         console.error('Sala inválida conservada para recuperación:',file);
         continue;

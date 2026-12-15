@@ -182,3 +182,23 @@ test('Una invitación y un asiento caducan aunque todavía no haya pasado el lim
   assert.equal((await call(server,'/api/join',{name:'Sol',code})).status,400);
   assert.equal((await call(server,'/api/room/'+code,undefined,host.token)).status,401);
 });
+
+
+test('Un archivo con una partida incompleta queda aislado de las salas sanas',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'mercado-game-recovery-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const options={dataDirectory:directory,tickMs:0};
+  const server=createMercadoServer(options);
+  const healthy=await call(server,'/api/create',{name:'Luz',size:3});
+  const damaged=await call(server,'/api/create',{name:'Sol',size:3});
+  const path=join(directory,damaged.room.code+'.json');
+  const saved=JSON.parse(await readFile(path,'utf8'));
+  saved.game={phase:'build'};
+  const content=JSON.stringify(saved);
+  await writeFile(path,content);
+
+  const restarted=createMercadoServer(options);
+  assert.equal((await call(restarted,'/api/room/'+healthy.room.code,undefined,healthy.token)).status,200);
+  assert.equal((await call(restarted,'/api/room/'+damaged.room.code,undefined,damaged.token)).status,401);
+  assert.equal(await readFile(path,'utf8'),content);
+});

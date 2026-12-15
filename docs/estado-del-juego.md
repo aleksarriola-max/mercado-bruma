@@ -29,3 +29,11 @@ El nivel general es **intermedio**, con una base técnica **avanzada** para un p
 La jugada confirmada conserva su identificador interno `auditor` y las reglas del motor. El tablero 3D usa geometría original de Three.js para el cuerpo, alas, sombra y vuelo. La región custodiada queda identificada en ambos mapas. Si el jugador recarga o usa movimiento reducido, el dragón se muestra posado. El vuelo inicial está pensado para un acabado posterior con mayor detalle y sonido propio.
 
 [Workflow técnico](workflow.md) · [Auditorías visuales](auditoria/) · [Producción visual](produccion/)
+
+## Ciclo 1 · Recuperación de una partida privada
+
+- **Situación inicial.** La prueba HTTP solo restauraba la apertura de la sala. Un archivo con JSON válido y un juego incompleto llegaba a la API y fallaba con un error genérico.
+- **Criterio.** Ambos asientos juegan antes de la copia y vuelven a sus posiciones tras restaurarla. El invitado puede repetir la última solicitud sin duplicarla y luego completar su turno. El servidor conserva los archivos incompletos y recupera las salas sanas.
+- **Evidencia.** La regresión del archivo incompleto reprodujo un 400 donde se esperaba que el asiento ya no estuviera disponible. Tras el cambio pasó junto con la prueba HTTP. Esta copia se tomó con el proceso detenido y se restauró en otro directorio. Se verificó también que ningún asiento reciba la mano del rival.
+- **Pendiente.** Probar la recuperación con dos personas en sus propios dispositivos. El próximo ciclo se centrará en cómo un jugador nuevo identifica la primera acción disponible.
+- **Ritmo de referencia.** Con cuatro bots y las semillas 1 a 12, Mercado tuvo 52 de 531 turnos sin acción y una mediana de 44,5 turnos. Reserva clásica tuvo 349 de 1040 y una mediana de 85,5. Coincide con el registro anterior de bots. Estas medidas no representan partidas humanas.
