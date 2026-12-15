@@ -177,3 +177,24 @@ test('El rival ofrece su excedente y espera una respuesta humana sin repetir la 
   assert.equal(game.players[0].hand[4],1);
   assert.equal(automatic(game,p).type,'route');
 });
+
+test('Un fallo al guardar mantiene la última mesa local confirmada',async t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  const data=new Map();
+  let full=false;
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>data.get(key),
+    setItem(key,value){
+      if(full)throw Error('quota');
+      data.set(key,value);
+    }
+  }});
+  t.after(()=>previous?Object.defineProperty(globalThis,'localStorage',previous):delete globalThis.localStorage);
+  const {localRequest}=await import('../local.mjs?storage-full');
+  const first=localRequest('create',{size:3});
+  full=true;
+  assert.throws(()=>localRequest('create',{size:4}),/No se pudo guardar/);
+  assert.deepEqual(localRequest('checkpoint'),first);
+  full=false;
+  assert.equal(localRequest('create',{size:4}).room.size,4);
+});

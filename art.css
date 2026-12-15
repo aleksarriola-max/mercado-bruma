@@ -406,6 +406,8 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
   .map .number {font-size:19px}
   .map .pips {display:none}
   .map .chip {r:17px}
+  .map .cand-vertex {r:13px;stroke-width:4px;stroke:transparent;paint-order:stroke}
+  .map .cand-vertex:focus-visible {stroke:#fff;stroke-width:3px}
 }
 @media(max-width:600px){
   .placing-post .island-markers .island-spot {
@@ -425,3 +427,6 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 @media(prefers-reduced-motion:reduce){
   .island-stage *, .board-bottom *, .turn-guide * {transition:none}
 }
+.crossing-picker {display:grid;gap:5px;padding:10px 14px;font-size:13px}
+.crossing-picker select {min-width:0;width:100%;min-height:44px}
+.board-bottom .actions {flex-wrap:wrap;max-width:100%}

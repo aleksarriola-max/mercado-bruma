@@ -258,6 +258,11 @@ export function exportPort(s,p,contract){
     return port.g===-1||port.g===contract.g;
   });
 }
+export function shipmentReward(s,p,contract){
+  const specialized=s.map.ports.some(port=>ends(s,port.e).some(v=>
+    s.buildings[v]?.p===p&&s.buildings[v].specialty==='harbor'));
+  return (contract.reward??2)+Number(specialized)+Number(seasonAt(s)==='festival');
+}
 export function canShip(s,p,id){
   const contract=s.freight[id];
   return s.rules.contracts&&s.phase==='build'&&s.active===p&&contract?.owner===null
@@ -606,8 +611,7 @@ export function apply(previous,p,a,rng){
         contract.owner=p;
         player.deliveries++;
         const port=exportPort(s,p,contract);
-        const specialized=s.map.ports.some(o=>ends(s,o.e).some(v=>s.buildings[v]?.p===p&&s.buildings[v].specialty==='harbor'));
-        hand[5]+=(contract.reward??2)+Number(specialized)+Number(seasonAt(s)==='festival');
+        hand[5]+=shipmentReward(s,p,contract);
         s.lastTrade={sequence:(s.lastTrade?.sequence??0)+1,kind:'shipment',port:port?.e,p};
         note(s,`${player.name} embarcó ${goods[contract.g].toLowerCase()} y ganó 1 de influencia.`);
       } else if(a.type==='card'){
@@ -790,7 +794,8 @@ export function automatic(s,p,decision=0){
       const existing=new Set(owned(s,p).flatMap(([id])=>s.map.vertices[id].tiles.map(t=>s.map.tiles[t].g)));
       const adjacent=s.map.vertices[v].tiles.map(t=>s.map.tiles[t].g).filter(g=>g>=0);
       const variety=new Set(adjacent.filter(g=>!existing.has(g)));
-      return site(v)+variety.size*4;
+      const routeBonus=variety.has(0)&&variety.has(3)?2:0;
+      return site(v)+variety.size*4+routeBonus;
     }:site;
     return {type:'post',at:best(legal(s,p,'post'),rank)};
   }

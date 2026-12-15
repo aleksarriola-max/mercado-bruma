@@ -10,17 +10,20 @@ try{
 let nextBot=0;
 let decisions=0;
 
-function save(){
-  try {localStorage.setItem(storageKey,JSON.stringify(table));} catch {}
+function save(next){
+  try{
+    localStorage.setItem(storageKey,JSON.stringify(next));
+  }catch{
+    throw Error('No se pudo guardar la partida. Revisa el espacio y los permisos del navegador.');
+  }
+  table=next;
 }
 function move(p,intent){
   const game=table.game;
   const updated=apply(game,p,intent,Math.random);
+  save({...table,game:updated,seq:table.seq+1});
   decisions=game.phase===updated.phase&&game.turn===updated.turn&&game.step===updated.step?decisions+1:0;
-  table.game=updated;
-  table.seq++;
   nextBot=Date.now()+650;
-  save();
 }
 function advance(){
   const {game}=table;
@@ -48,8 +51,8 @@ export function localRequest(path,body){
     const players=Array.from({length:size},(_,i)=>i?{bot:true}:{name,bot:false,color:body.color,avatar:body.avatar});
     const game=create(players,Math.random,body.settings);
     game.players.forEach(({name,color,avatar},i)=>Object.assign(players[i],{name,color,avatar}));
-    table={game,code:'LOCAL',size,seq:0,seats:players,rules:game.rules};
-    nextBot=Date.now()+700;decisions=0;save();
+    save({game,code:'LOCAL',size,seq:0,seats:players,rules:game.rules});
+    nextBot=Date.now()+700;decisions=0;
     return {token:'local',room:roomView(table,0)};
   }
   if(!table)throw Object.assign(Error('No hay una mesa guardada.'),{status:401});
