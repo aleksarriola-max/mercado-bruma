@@ -807,7 +807,8 @@ export function automatic(s,p,decision=0,now=Date.now()){
   if(s.phase==='setupRoute')return {type:'route',at:best(legal(s,p,'route'),rankRoute)};
   if(s.phase==='roll')return {type:'roll'};
   if(s.phase==='audit')return {type:'move',...auditChoice()};
-  if(decision>=(profile&&level==='easy'?6:13))return {type:'end'};
+  const decisionLimit=profile&&level==='easy'?6:13;
+  if(decision>=decisionLimit)return {type:'end'};
   const shipment=s.freight.findIndex((_,i)=>canShip(s,p,i));
   if(shipment>=0)return {type:'ship',at:shipment};
   const response=botOfferResponse(s,i=>i===p,now);
@@ -896,6 +897,19 @@ export function automatic(s,p,decision=0,now=Date.now()){
       if(give>=0)return {type:'barter',give,get};
     }
     if(s.deck.length&&canPay(hand,cost.card))return {type:'card'};
+    if(!available.length&&decision+2<decisionLimit){
+      const rates=goods.map((_,i)=>bankRate(s,p,i));
+      for(const {type} of goals){
+        const costToBuild=cost[type];
+        const missing=goods.map((_,i)=>Math.max(0,costToBuild[i]-hand[i]));
+        if(missing.reduce((sum,units)=>sum+units,0)!==2||missing.some((units,i)=>units>s.bank[i]))continue;
+        const surplus=goods.map((_,i)=>Math.max(0,hand[i]-costToBuild[i]));
+        const payments=surplus.reduce((sum,units,i)=>sum+Math.floor(units/rates[i]),0);
+        if(payments<2)continue;
+        const give=surplus.findIndex((units,i)=>units>=rates[i]);
+        return {type:'barter',give,get:missing.findIndex(Boolean)};
+      }
+    }
     return available[0]??{type:'end'};
   }
   const wanted=best(needs,i=>-quote(s,p,i,true)-(hard?production[i]*.3:0));
