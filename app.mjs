@@ -188,8 +188,9 @@ async function sendAction(current,body){
 function receive(next){
   if(room&&next.seq<room.seq)return;
   if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
-    if(dialog.open&&dialog.querySelector('#barter-form')&&
-      (next.game?.turn!==room?.game?.turn||next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
+    const barterForm=dialog.open&&dialog.querySelector('#barter-form');
+    if(barterForm&&(next.game?.turn!==room?.game?.turn||
+      next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
     const previous=room?.game,incoming=next.game;
     const discardFinished=dialog.open&&dialog.querySelector('#discard-form')&&
       (incoming?.phase!=='discard'||incoming.turn!==previous?.turn||!incoming.discard[next.me]);
@@ -218,6 +219,7 @@ function receive(next){
       }
     }
     room=next;
+    if(barterForm&&dialog.open)updateBarterForm(barterForm,true);
     recordResult(next);
     const dragonLandingDelay=render(motion);
     if(discardFinished||wasWaitingForDiscards){
@@ -818,17 +820,40 @@ function render(change){
 const inputBundle=(prefix,values=[])=>[...goods,...(room?.game?.bank?[]:['Monedas'])].map((g,i)=>`<label>${g}<input name="${prefix}${i}" type="number" min="0" max="99" required value="${values[i]??0}"></label>`).join('');
 const selectGoods=(name,bank)=>`<select name="${name}" required><option value="">Elige un material</option>${goods.map((g,i)=>`<option value="${i}">${g}${bank?' · quedan '+bank[i]:''}</option>`).join('')}</select>`;
 const getBundle=(data,prefix)=>glyph.map((_,i)=>Number(data.get(prefix+i)));
-function updateBarterForm(form){
+function updateBarterForm(form,refreshing=false){
   const {give,get}=form.elements;
-  for(const option of get.options){
-    option.disabled=option.value!==''&&
-      (option.value===give.value||room.game.bank[Number(option.value)]===0);
+  const {bank,rates,players}=room.game;
+  const hand=players[room.me].hand;
+  const recipe=cost[form.dataset.recipe];
+  let notice='';
+  for(const option of give.options){
+    if(option.value==='')continue;
+    const i=Number(option.value),rate=rates[i];
+    option.disabled=hand[i]<rate||!bank.some((units,j)=>i!==j&&units>0);
+    const label=`${rate} ${goods[i]} · tienes ${hand[i]}${recipe&&hand[i]-rate<recipe[i]?' · faltará para la construcción':''}`;
+    if(option.textContent!==label)option.textContent=label;
   }
-  if(get.selectedOptions[0]?.disabled)get.value='';
+  if(give.selectedOptions[0]?.disabled){
+    give.value='';
+    notice='Ya no puedes entregar ese material. Elige otro.';
+  }
+  for(const option of get.options){
+    if(option.value==='')continue;
+    const i=Number(option.value),stock=bank[i];
+    option.disabled=option.value===give.value||stock===0;
+    const label=`${goods[i]} · ${stock?'quedan '+stock:'agotado'}`;
+    if(option.textContent!==label)option.textContent=label;
+  }
+  if(get.selectedOptions[0]?.disabled){
+    if(!bank[get.value])notice=`Ya no queda ${goods[get.value].toLowerCase()} en la reserva. Elige otro material.`;
+    get.value='';
+  }
+  const status=form.querySelector('[role=status]');
+  if((notice||!refreshing)&&notice!==status.textContent)status.textContent=notice;
   const confirm=form.querySelector('button[type=submit]');
   confirm.disabled=!form.checkValidity();
   confirm.textContent=confirm.disabled?'Confirmar intercambio':
-    `Cambiar ${room.game.rates[give.value]} de ${goods[give.value]} por 1 de ${goods[get.value]}`;
+    `Cambiar ${rates[give.value]} de ${goods[give.value]} por 1 de ${goods[get.value]}`;
 }
 function updateCardForm(form){
   const {first,second}=form.elements;
@@ -1154,9 +1179,9 @@ document.addEventListener('click',async e=>{
     if(!affordable.some(Boolean))return modal('Intercambiar con la reserva','<p>Todavía no tienes suficientes unidades iguales para pagar tu tasa.</p>');
     const eligible=affordable.map((canPay,i)=>canPay&&g.bank.some((units,j)=>i!==j&&units>0));
     if(!eligible.some(Boolean))return modal('Intercambiar con la reserva','<p>La reserva no tiene otro material disponible para tu canje.</p>');
-    const options=goods.map((name,i)=>`<option value="${i}" ${eligible[i]?'':'disabled'}>${g.rates[i]} ${name} · tienes ${hand[i]}${recipe&&hand[i]-g.rates[i]<recipe[i]?' · faltará para la construcción':''}</option>`).join('');
-    const stock=goods.map((name,i)=>`<option value="${i}" ${receive===i?'selected':''}>${name} · quedan ${g.bank[i]}</option>`).join('');
-    modal('Intercambiar con la reserva',`<form id="barter-form"><label>Entregas<select name="give" required><option value="">Elige un material</option>${options}</select></label><label>Recibes 1<select name="get" required><option value="">Elige un material distinto</option>${stock}</select></label><button type="submit" class="primary" disabled>Confirmar intercambio</button></form>`);
+    const options=goods.map((name,i)=>`<option value="${i}">${name}</option>`).join('');
+    const stock=goods.map((name,i)=>`<option value="${i}" ${receive===i?'selected':''}>${name}</option>`).join('');
+    modal('Intercambiar con la reserva',`<form id="barter-form" data-recipe="${recipe?d.recipe:''}"><label>Entregas<select name="give" required><option value="">Elige un material</option>${options}</select></label><label>Recibes 1<select name="get" required><option value="">Elige un material distinto</option>${stock}</select></label><p role="status"></p><button type="submit" class="primary" disabled>Confirmar intercambio</button></form>`);
     updateBarterForm($('#barter-form'));
     return;
   }

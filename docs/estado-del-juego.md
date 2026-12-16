@@ -191,3 +191,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Mantener abierta la elección si solo cambia la presencia. Si la sala ya resolvió el movimiento o avanzó fuera de su contexto, cerrar la elección, explicar lo ocurrido y devolver el foco a un control vigente.
 - **Evidencia.** Chromium a 390 px en una sala privada de tres asientos de Reserva clásica. Se abrió la elección entre dos colonias, se reactivó un invitado y se verificó que siguiera abierta. Al adelantar 31 segundos el reloj de una fase de 30, el servidor movió al dragón una vez. Antes el diálogo seguía abierto. Después apareció el aviso, «Ir a la reserva» recibió el foco y Enter abrió el panel sin registrar una jugada adicional. La elección manual también pasó en mesa local con dos colonias elegibles y sin colonias elegibles. [Captura](auditoria/dragon-reloj.webp)
 - **Pendiente.** Comprobar con lector de pantalla el aviso del movimiento automático.
+
+## Ciclo 24 · Actualizar el canje con la reserva abierta
+
+- **Situación inicial.** Si otra pestaña del mismo asiento gastaba el último grano, el panel de la reserva mostraba cero unidades, pero el diálogo aún decía que quedaba una y permitía confirmar.
+- **Criterio.** Actualizar existencias, mano y tasas sin cerrar el diálogo. Retirar y explicar únicamente la elección que dejó de ser válida. Conservar el foco y las selecciones que sigan disponibles.
+- **Evidencia.** Chromium a 390 px en una sala privada de Reserva clásica. Se eligió entregar madera y recibir grano. Se agotó el grano con una jugada HTTP del mismo asiento. Antes seguía seleccionado y Confirmar estaba habilitado. Después se marcó agotado, el navegador avisó y dejó el foco en Recibes. Se eligió fibra y se confirmó el canje. En otra sala se agotó la madera de la mano y se retiró el pago seleccionado, conservando el destino de fibra. Pasaron las 47 pruebas y la compilación estática. [Captura](auditoria/reserva-agotada.webp)
+- **Pendiente.** Verificar cómo se anuncia el cambio con lector de pantalla mientras el selector está desplegado.
