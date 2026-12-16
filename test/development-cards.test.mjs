@@ -136,3 +136,42 @@ test('Una partida guardada con objetivos secretos conserva el criterio de victor
     assert.deepEqual(won.goals,['Nueva frontera']);
   }
 });
+
+for(const classic of [false,true]){
+  test(`La tirada solo señala regiones ocupadas y libres en ${classic?'Reserva clásica':'Mercado'}`,()=>{
+    const {game}=table([],classic);
+    const [guarded,paid,empty]=game.map.tiles.flatMap((tile,id)=>tile.g===0?[id]:[]).slice(0,3);
+    assert.ok(empty!==undefined);
+    const paidVertex=game.map.tiles[paid].vs.find(v=>!game.map.tiles[empty].vs.includes(v));
+    assert.ok(paidVertex!==undefined);
+    for(const tile of game.map.tiles)tile.n=3;
+    for(const id of [guarded,paid,empty])game.map.tiles[id].n=2;
+    const guardedVertex=game.map.tiles[guarded].vs.find(v=>
+      !game.map.tiles[paid].vs.includes(v)&&!game.map.tiles[empty].vs.includes(v));
+    assert.ok(guardedVertex!==undefined);
+    game.buildings[guardedVertex]={p:1,level:1};
+    game.buildings[paidVertex]={p:0,level:1};
+    game.auditor=guarded;
+    game.phase='roll';
+    game.rules.balanced=false;
+    const rolled=apply(game,0,{type:'roll'},()=>0);
+    assert.deepEqual(rolled.production,[paid]);
+    assert.equal(rolled.players[0].hand[0],1);
+    assert.equal(rolled.players[1].hand[0],0);
+    if(classic)assert.equal(rolled.bank[0],game.bank[0]-1);
+    assert.deepEqual(view(rolled,1).production,[paid]);
+  });
+}
+
+test('El Dragón amistoso se posa sin tomar materiales de un rival protegido',()=>{
+  const {game,rng}=table(['audit'],false);
+  game.rules.friendly=true;
+  const region=game.map.tiles.findIndex((tile,id)=>!tile.island&&id!==game.auditor);
+  game.buildings[game.map.tiles[region].vs[0]]={p:1,level:1};
+  give(game,1,[2,0,0,0,0]);
+  assert.deepEqual(view(game,0).targets[region],[]);
+  const played=apply(game,0,{type:'play',kind:'audit',t:region},rng);
+  assert.equal(played.auditor,region);
+  assert.equal(played.players[1].hand[0],2);
+  assert.equal(played.players[0].hand[0],0);
+});
