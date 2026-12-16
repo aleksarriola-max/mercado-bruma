@@ -251,3 +251,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Proyectar compra y venta con la bolsa y su especialización, respetando los límites del mercado. Actualizar el resumen al cambiar la ventaja sin perder el foco.
 - **Evidencia.** Chromium a 390 px con un puesto en puerto general y precios base de 3 M. Se alternaron las especializaciones Agrícola y Comercial. La primera proyectó compra a 1 M y venta a 5 M. Comercial proyectó compra a 1 M y venta a 6 M. El selector conservó el foco y la descripción accesible de Confirmar reflejó el cambio. Al confirmar, los precios finales coincidieron con la proyección. [Captura](auditoria/cotizacion-previa-bolsa.webp)
 - **Pendiente.** Comparar la comprensión de ambas opciones con una persona que esté jugando su primera partida.
+
+## Ciclo 32 · Explicar cuándo se activa Portuaria
+
+- **Situación inicial.** La revisión mostraba una descripción genérica al elegir Portuaria. Había que averiguar si el cruce era un muelle, si la mesa tenía contratos o si otra bolsa ya aportaba la bonificación.
+- **Criterio.** Explicar la bonificación antes de confirmar según el cruce, las reglas de la mesa y las bolsas propias. Anunciar el cambio de descripción sin mover el foco.
+- **Evidencia.** Chromium a 390 px verificó el aviso en un cruce interior, la bonificación de 1 M en un muelle, una mesa sin contratos y una segunda bolsa Portuaria en un muelle. El selector conservó el foco y la descripción accesible reflejó el contexto. Se confirmó la elección en los cuatro casos. Una prueba del motor verifica que un muelle rival o una bolsa interior no aumentan la recompensa y que dos bolsas propias en muelles suman en total 1 M por embarque. [Captura](auditoria/portuaria-interior.webp)
+- **Pendiente.** Probar si una persona nueva puede elegir con confianza entre Portuaria y Comercial para su primer puerto.

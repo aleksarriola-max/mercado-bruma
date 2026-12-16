@@ -258,10 +258,12 @@ export function exportPort(s,p,contract){
     return port.g===-1||port.g===contract.g;
   });
 }
-export function shipmentReward(s,p,contract){
-  const specialized=s.map.ports.some(port=>ends(s,port.e).some(v=>
+export function hasHarborBonus(s,p){
+  return s.map.ports.some(port=>ends(s,port.e).some(v=>
     s.buildings[v]?.p===p&&s.buildings[v].specialty==='harbor'));
-  return (contract.reward??2)+Number(specialized)+Number(seasonAt(s)==='festival');
+}
+export function shipmentReward(s,p,contract){
+  return (contract.reward??2)+Number(hasHarborBonus(s,p))+Number(seasonAt(s)==='festival');
 }
 export function canShip(s,p,id){
   const contract=s.freight[id];

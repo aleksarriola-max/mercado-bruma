@@ -1,4 +1,4 @@
-import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,matchFormats,objectives,playerColor,prestigeCard,quote,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations} from './engine.mjs?v=ritmo';
+import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,hasHarborBonus,matchFormats,objectives,playerColor,prestigeCard,quote,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations} from './engine.mjs?v=ritmo';
 import {localRequest} from './local.mjs?v=ritmo';
 import {changes,playMotion} from './motion.mjs?v=ritmo';
 import {createSound} from './sound.mjs?v=ritmo';
@@ -742,7 +742,7 @@ function game(g){
   const specialty=chooseSpecialty?specializations[preview.specialty]:null;
   const specialtyPicker=chooseSpecialty?`<div class="specialty-picker"><label for="placement-specialty">Especialización</label>
     <select id="placement-specialty" name="specialty" aria-describedby="specialty-benefit"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}" ${preview.specialty===key?'selected':''}>${entry.name}</option>`).join('')}</select>
-    <small id="specialty-benefit">${specialty?.benefit??'La especialización se mantiene toda la partida.'}</small></div>`:'';
+    <small id="specialty-benefit" aria-live="polite">${specialtyBenefit(g,me,preview)}</small></div>`:'';
   const openingCoverage=canPreview&&g.phase==='setupPost'?startingPostCoverage(g,me,preview.at):'';
   const portPreview=canPreview?previewPort(g,me,preview):'';
   const placementDescription=[openingCoverage?'opening-coverage':'',portPreview?'placement-port':''].filter(Boolean).join(' ');
@@ -926,9 +926,12 @@ document.addEventListener('input',event=>{
   if(event.target.name==='specialty'&&preview?.type==='exchange'){
     const choice=specializations[event.target.value];
     preview.specialty=choice?event.target.value:undefined;
-    $('#specialty-benefit').textContent=choice?.benefit??'La especialización se mantiene toda la partida.';
+    $('#specialty-benefit').textContent=specialtyBenefit(room.game,room.me,preview);
     const marketPreview=$('#placement-port');
-    if(marketPreview)marketPreview.innerHTML=previewPort(room.game,room.me,preview);
+    if(marketPreview){
+      const prices=previewPort(room.game,room.me,preview);
+      if(marketPreview.innerHTML!==prices)marketPreview.innerHTML=prices;
+    }
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
@@ -1230,13 +1233,23 @@ document.addEventListener('keydown',e=>{
     e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
 });
+function portAtCrossing(game,vertex){
+  return game.map.ports.find(({e})=>{
+    const edge=game.map.edges[e];
+    return edge.a===vertex||edge.b===vertex;
+  });
+}
+function specialtyBenefit(game,player,{at,specialty}){
+  if(specialty!=='harbor')return specializations[specialty]?.benefit??'La especialización se mantiene toda la partida.';
+  if(!game.rules.contracts)return 'La ventaja Portuaria requiere contratos de embarque.';
+  if(!portAtCrossing(game,at))return 'Este cruce queda fuera de los muelles. La ventaja Portuaria requiere una bolsa en un muelle.';
+  if(hasHarborBonus(game,player))return 'Otra bolsa Portuaria ya te da el máximo de 1 M adicional por embarque.';
+  return 'Con esta bolsa en el muelle, cada embarque da 1 M adicional.';
+}
 function previewPort(game,player,{at,type,specialty}){
   const upgrading=type==='exchange'&&!game.bank;
   if(type!=='post'&&!upgrading)return '';
-  if(!game.map.ports.some(({e})=>{
-    const edge=game.map.edges[e];
-    return edge.a===at||edge.b===at;
-  }))return '';
+  if(!portAtCrossing(game,at))return '';
   const building={p:player,level:upgrading?2:1,specialty};
   const projected={...game,buildings:{...game.buildings,[at]:building}};
   return game.bank?previewBankRates(game,projected,player):previewMarketPrices(game,projected,player);
@@ -1297,7 +1310,7 @@ function describeMap(target){
   if(crossing!==undefined){
     const v=g.map.vertices[Number(crossing)];
     const tiles=v.tiles.map(i=>tileName(g.map.tiles[i]));
-    const access=g.map.ports.find(o=>[g.map.edges[o.e].a,g.map.edges[o.e].b].includes(Number(crossing)));
+    const access=portAtCrossing(g,Number(crossing));
     tip.textContent=tiles.join('  |  ')+(access?'  |  Puerto '+(access.g<0?'general':'de '+goods[access.g]):'');
   }else if(region!==undefined){
     tip.textContent=(activeFreightRoute(g)?.origin===Number(region)?'Origen del contrato · ':'')+tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'');
