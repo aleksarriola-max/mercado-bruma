@@ -184,3 +184,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Explicar que la colonia se elige y el material sale al azar. Enfocar la primera opción al abrir el diálogo y el acceso al comercio cuando el movimiento termine. Permitir volver al mapa con Escape antes de confirmar.
 - **Evidencia.** En Chromium a 390 px, con movimiento reducido y Reserva clásica, se probó una región con dos colonias elegibles. Escape devolvió el foco al destino sin mover al dragón. Al volver a abrir y elegir a Nico se verificó un único material recibido de ese asiento y se abrió la reserva con Enter. También se verificó el regreso al comercio desde una región sin colonias elegibles. El diálogo expone su encabezado como nombre accesible. [Captura](auditoria/eleccion-dragon.webp)
 - **Pendiente.** Probar el anuncio del diálogo con lector de pantalla y en una sala donde se vence el reloj mientras la elección está abierta.
+
+## Ciclo 23 · Cerrar la elección del Dragón vigía al vencer el reloj
+
+- **Situación inicial.** Cuando la sala movía al Dragón vigía por vencimiento del reloj, el diálogo de selección seguía abierto y bloqueaba los controles del siguiente paso.
+- **Criterio.** Mantener abierta la elección si solo cambia la presencia. Si la sala ya resolvió el movimiento o avanzó fuera de su contexto, cerrar la elección, explicar lo ocurrido y devolver el foco a un control vigente.
+- **Evidencia.** Chromium a 390 px en una sala privada de tres asientos de Reserva clásica. Se abrió la elección entre dos colonias, se reactivó un invitado y se verificó que siguiera abierta. Al adelantar 31 segundos el reloj de una fase de 30, el servidor movió al dragón una vez. Antes el diálogo seguía abierto. Después apareció el aviso, «Ir a la reserva» recibió el foco y Enter abrió el panel sin registrar una jugada adicional. La elección manual también pasó en mesa local con dos colonias elegibles y sin colonias elegibles. [Captura](auditoria/dragon-reloj.webp)
+- **Pendiente.** Comprobar con lector de pantalla el aviso del movimiento automático.

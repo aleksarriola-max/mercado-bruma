@@ -194,7 +194,12 @@ function receive(next){
     const discardFinished=dialog.open&&dialog.querySelector('#discard-form')&&
       (incoming?.phase!=='discard'||incoming.turn!==previous?.turn||!incoming.discard[next.me]);
     const wasWaitingForDiscards=previous?.phase==='discard'&&document.activeElement?.id==='turn-status';
-    if(discardFinished)dialog.close();
+    const dragonMoved=previous?.auditor!==incoming?.auditor;
+    const dragonChoiceExpired=dialog.open&&dialog.querySelector('[data-dragon-choice]')&&
+      (dragonMoved||incoming?.id!==previous?.id||incoming?.phase!==previous?.phase||
+        incoming?.turn!==previous?.turn||incoming?.active!==next.me);
+    if(discardFinished||dragonChoiceExpired)dialog.close();
+    if(dragonMoved&&card==='audit')card='';
     if(previous?.phase!==incoming?.phase||previous?.turn!==incoming?.turn||
       previous?.step!==incoming?.step||previous?.active!==incoming?.active){
       selected='';card='';preview=null;
@@ -217,6 +222,10 @@ function receive(next){
     const dragonLandingDelay=render(motion);
     if(discardFinished||wasWaitingForDiscards){
       (activeMapTarget('[data-tile]')??$('#turn-status'))?.focus();
+    }
+    if(dragonChoiceExpired){
+      (app.querySelector('[data-local=jump-trade]')??$('#turn-status'))?.focus();
+      if(!pending)tell(dragonMoved?'La mesa ya movió al Dragón vigía.':'La partida avanzó. Se cerró la elección del Dragón vigía.');
     }
     playMotion(motion,next.game);
     sound.play(motion,dragonLandingDelay);
@@ -1118,7 +1127,7 @@ document.addEventListener('click',async e=>{
     };
     if(target.length<2)return choose(target[0]);
     const options=target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' ');
-    modal('Elige una colonia',`<p>El Dragón vigía custodiará esta región. Recibirás un material al azar de la colonia que elijas.</p><div class="dragon-choices">${options}</div>`);
+    modal('Elige una colonia',`<p>El Dragón vigía custodiará esta región. Recibirás un material al azar de la colonia que elijas.</p><div class="dragon-choices" data-dragon-choice>${options}</div>`);
     const choices=dialog.querySelectorAll('[data-victim]');
     choices.forEach(button=>button.onclick=()=>choose(Number(button.dataset.victim)));
     choices[0].focus();
