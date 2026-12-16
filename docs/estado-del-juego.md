@@ -230,3 +230,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Evidencia.** Chromium a 390 px en Reserva clásica y a 1440 px en Mercado. Se comparó un cruce que no añadía arcilla con otro que sí la añadía. Se canceló la primera opción, se confirmó la segunda por teclado y el foco pasó a la lista de tramos. [Captura](auditoria/segundo-puesto.webp)
 - **Ritmo.** `node scripts/measure-pace.mjs` mide también rutas fuera de la colocación inicial en las primeras tres rondas. En Mercado, los 24 asientos que cubrían madera y arcilla construyeron 49 rutas, frente a 40 de los otros 24. En Reserva clásica, 44 asientos cubrían ambos materiales y construyeron 60 rutas. Los cuatro restantes construyeron siete. Los tamaños de los grupos clásicos y el carácter observacional de la comparación impiden atribuirles un efecto sobre el ritmo.
 - **Pendiente.** Comprobar con jugadores nuevos si el resumen ayuda a comparar cruces sin alargar la colocación.
+
+## Ciclo 29 · Ver la tasa de un puerto antes de construir
+
+- **Situación inicial.** En Reserva clásica, la revisión del cruce indicaba sus materiales, pero había que inspeccionar el puerto aparte para saber si el puesto mejoraría un canje.
+- **Criterio.** Calcular en la revisión las tasas que cambiarían al construir, usando la misma regla que aplica la reserva. Identificar también un puerto que no mejore las tasas actuales. Asociar la información al botón Confirmar.
+- **Evidencia.** Chromium a 390 px. Antes, los puestos de puerto general y especializado carecían de una tasa en la revisión. Después, se verificó el 3:1 general, el 2:1 especializado al entregar su material, otro puerto general sin mejora y un cruce interior. Se comprobaron la descripción accesible del botón y las tasas efectivas después de confirmar. [Captura](auditoria/tasa-previa-puerto.webp)
+- **Pendiente.** Observar si quienes empiezan a jugar entienden qué material deben entregar en un puerto especializado.
