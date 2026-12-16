@@ -177,3 +177,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Explicar la espera tras un siete. Si quedan descartes, llevar el foco al estado de espera. Cuando termine y sea tu turno, enfocar un destino válido del Dragón vigía. Mantener el canje cerrado hasta que se complete ese movimiento.
 - **Evidencia.** Chromium a 390 px con movimiento reducido. En una mesa local de Reserva clásica se forzó una tirada de siete con ocho maderas y se descartaron cuatro. El foco pasó al mapa y Enter movió al dragón. El canje quedó habilitado y se verificaron las cuatro maderas en la mano y quince en la reserva. En una sala privada con dos descartes pendientes, el foco pasó de la espera al mapa al recibir el descarte del invitado. Se volvió a comprobar la habilitación del canje tras mover al dragón. [Captura de la espera](auditoria/espera-descartes.webp)
 - **Pendiente.** Verificar el anuncio de espera y de destino del Dragón vigía con un lector de pantalla.
+
+## Ciclo 22 · Elegir una colonia al mover al Dragón vigía
+
+- **Situación inicial.** Cuando había dos colonias elegibles, el diálogo decía «¿A quién auditar?» y el foco caía en Cerrar. Después del movimiento, el teclado perdía su posición antes de continuar con el turno.
+- **Criterio.** Explicar que la colonia se elige y el material sale al azar. Enfocar la primera opción al abrir el diálogo y el acceso al comercio cuando el movimiento termine. Permitir volver al mapa con Escape antes de confirmar.
+- **Evidencia.** En Chromium a 390 px, con movimiento reducido y Reserva clásica, se probó una región con dos colonias elegibles. Escape devolvió el foco al destino sin mover al dragón. Al volver a abrir y elegir a Nico se verificó un único material recibido de ese asiento y se abrió la reserva con Enter. También se verificó el regreso al comercio desde una región sin colonias elegibles. El diálogo expone su encabezado como nombre accesible. [Captura](auditoria/eleccion-dragon.webp)
+- **Pendiente.** Probar el anuncio del diálogo con lector de pantalla y en una sala donde se vence el reloj mientras la elección está abierta.

@@ -179,6 +179,7 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 .placement-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: #183641; color: #fff1cc; }
 .placement-review > div { flex: 1 1 210px; display: grid; gap: 3px; }
 .placement-review span, .placement-review small { font-size: 12px; }
+.dragon-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .planned-building, .planned-route { pointer-events: none; stroke: #ffdc81; stroke-width: 3; stroke-dasharray: 5 3; }
 .planned-building { fill: #edc36a88; }
 .planned-route { stroke-width: 7; }
