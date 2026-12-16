@@ -279,3 +279,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Usar la distancia entre dos dedos para acercar o alejar sin girar. Un dedo sigue permitiendo girar sobre el mapa y el gesto vertical desplaza la página. «Inicio» vuelve al encuadre inicial.
 - **Evidencia.** En Chromium con pantalla táctil emulada a 390 px, separar los dedos hizo pasar el ancho proyectado del 78,23 % al 105,41 % del área del mapa. Antes bajaba al 62,68 %. Se verificaron el giro con un dedo, el desplazamiento vertical y el regreso al encuadre con «Inicio». La prueba de cámara simula acercar, alejar y cancelar un contacto para comprobar el ángulo y la transición al giro. [Captura](auditoria/pinza-mapa-3d.webp)
 - **Pendiente.** Probar gestos diagonales y cambios entre uno y dos dedos en teléfonos físicos.
+
+## Ciclo 36 · Conservar el gesto al cambiar la presencia
+
+- **Situación inicial.** Cambiar la presencia de un invitado redibujaba el tablero de una partida iniciada. Si alguien estaba acercando la cámara con dos dedos, el mapa perdía el gesto a mitad del movimiento.
+- **Criterio.** Conservar el tablero interactivo ante un cambio exclusivo de presencia. Actualizar la partida al recibir una jugada y mostrar nuevas incorporaciones en la sala de espera.
+- **Evidencia.** En Chromium con pantalla táctil emulada a 390 px, se inició un acercamiento mientras otro asiento estaba desconectado. Se reactivó su presencia por HTTP sin cambiar la secuencia de jugadas. Antes, el mapa se reemplazaba y el ancho proyectado se detenía en 93,42 %. Después, el mismo gesto continuó hasta 105,41 %. Una compra posterior actualizó el almacén y se verificó la llegada de un nuevo asiento en la sala de espera. [Captura](auditoria/gesto-presencia.webp)
+- **Pendiente.** Comprobar entre dos dispositivos físicos qué ocurre si llega una jugada durante el gesto.

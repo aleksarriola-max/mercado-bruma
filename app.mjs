@@ -188,7 +188,9 @@ async function sendAction(current,body){
 }
 function receive(next){
   if(room&&next.seq<room.seq)return;
-  if(!room||next.seq!==room.seq||JSON.stringify(next.seats)!==JSON.stringify(room.seats)||JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
+  const lobbySeatsChanged=room&&!next.game&&JSON.stringify(next.seats)!==JSON.stringify(room.seats);
+  if(!room||next.seq!==room.seq||next.game?.id!==room.game?.id||lobbySeatsChanged||
+    JSON.stringify(next.game?.offers)!==JSON.stringify(room.game?.offers)){
     const barterForm=dialog.open&&dialog.querySelector('#barter-form');
     if(barterForm&&(next.game?.turn!==room?.game?.turn||
       next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
