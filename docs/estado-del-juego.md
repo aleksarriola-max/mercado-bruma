@@ -206,3 +206,11 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Evidencia.** La regresión pasó de ceder el turno a cambiar fibra por madera, metal por arcilla y construir. Comprueba además que el bot ceda si falta arcilla en la reserva o si le quedan demasiado pocas decisiones. Se verificó la conservación de los materiales.
 - **Ritmo.** `node scripts/measure-pace.mjs` ejecuta cuatro bots con semillas 1 a 12 en ambas modalidades. En Mercado se repitieron 52 turnos sin acción de 531 y una mediana de 44,5. En Reserva clásica se pasó de 349 de 1040 a 347 de 1028. La proporción subió de 33,6 % a 33,8 % y la mediana siguió en 85,5. La corrección resuelve la decisión concreta. La muestra no demuestra una mejora general del ritmo.
 - **Pendiente.** Clasificar las causas de los turnos sin acción que quedan y contrastar la muestra con partidas humanas.
+
+## Ciclo 26 · Diagnosticar los turnos sin acción
+
+- **Situación inicial.** El medidor contaba los turnos sin acción, pero no indicaba qué había ocurrido en la tirada ni si el bot podía completar una receta mediante la reserva.
+- **Criterio.** Clasificar los turnos por resultado de los dados y los turnos clásicos sin acción por las recetas disponibles, sus costes, las tasas de puerto y las existencias. Mantener comparables las dos modalidades.
+- **Método.** `node scripts/measure-pace.mjs` usa cuatro bots y las semillas 1 a 12. Los totales por tirada cuentan los turnos que terminan al ceder. «Sin acción» significa que no hubo jugadas durante la fase de comercio y construcción. El siete se cuenta aparte. Solo cuentan como producción las mercancías entregadas a quien tiró. El diagnóstico de recetas considera canjes con la reserva, sin modelar ofertas entre colonias.
+- **Evidencia.** Mercado mantuvo 52 de 531 turnos sin acción, repartidos en 26 tras no producir, 13 tras producir y 13 tras un siete. Reserva clásica mantuvo 347 de 1028. Se repartieron en 175 de 387 tiradas sin producción, 107 de 473 con producción y 65 de 168 sietes. En los 347, la mano no tenía excedentes para completar una receta disponible mediante la reserva. Un canje parcial o un intercambio entre colonias puede seguir siendo posible.
+- **Pendiente.** Medir cuánto influye la producción de los dos puestos iniciales y contrastar el patrón con partidas humanas antes de ajustar el equilibrio.
