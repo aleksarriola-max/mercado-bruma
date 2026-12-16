@@ -244,3 +244,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Mostrar los precios estimados para los materiales afectados, calculados con la cotización actual y la regla real del mercado. Avisar si los precios actuales ya son iguales o mejores. Incluir la información al enfocar Confirmar.
 - **Evidencia.** Chromium a 390 px con precios base de 3 M. Un puesto en puerto general anticipó compra a 2 M y venta a 4 M para todos los materiales. Con un puerto general propio, un puesto en puerto especializado anticipó compra a 1 M y venta a 5 M para ese material. Se verificaron esos precios después de construir, otro puerto general sin mejora y un cruce interior. [Captura](auditoria/cotizacion-previa-puerto.webp)
 - **Pendiente.** Verificar la lectura con un jugador nuevo cuando solo cambia uno de los dos precios por haber alcanzado un límite de cotización.
+
+## Ciclo 31 · Comparar precios al mejorar un puesto costero
+
+- **Situación inicial.** En Mercado, la revisión de una bolsa costera explicaba la ventaja elegida, pero no mostraba cómo cambiaban los precios por la mejora del puerto y la especialización.
+- **Criterio.** Proyectar compra y venta con la bolsa y su especialización, respetando los límites del mercado. Actualizar el resumen al cambiar la ventaja sin perder el foco.
+- **Evidencia.** Chromium a 390 px con un puesto en puerto general y precios base de 3 M. Se alternaron las especializaciones Agrícola y Comercial. La primera proyectó compra a 1 M y venta a 5 M. Comercial proyectó compra a 1 M y venta a 6 M. El selector conservó el foco y la descripción accesible de Confirmar reflejó el cambio. Al confirmar, los precios finales coincidieron con la proyección. [Captura](auditoria/cotizacion-previa-bolsa.webp)
+- **Pendiente.** Comparar la comprensión de ambas opciones con una persona que esté jugando su primera partida.

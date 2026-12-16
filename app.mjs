@@ -744,12 +744,12 @@ function game(g){
     <select id="placement-specialty" name="specialty" aria-describedby="specialty-benefit"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}" ${preview.specialty===key?'selected':''}>${entry.name}</option>`).join('')}</select>
     <small id="specialty-benefit">${specialty?.benefit??'La especialización se mantiene toda la partida.'}</small></div>`:'';
   const openingCoverage=canPreview&&g.phase==='setupPost'?startingPostCoverage(g,me,preview.at):'';
-  const portPreview=canPreview&&preview.type==='post'?previewPort(g,me,preview.at):'';
+  const portPreview=canPreview?previewPort(g,me,preview):'';
   const placementDescription=[openingCoverage?'opening-coverage':'',portPreview?'placement-port':''].filter(Boolean).join(' ');
   const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
     ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}
     ${openingCoverage?`<small id="opening-coverage">${openingCoverage}</small>`:''}
-    ${portPreview?`<small id="placement-port">${portPreview}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${placementDescription?`aria-describedby="${placementDescription}"`:''} ${chooseSpecialty&&!specialty?'disabled':''}>Confirmar</button></div>`:'';
+    ${portPreview?`<small id="placement-port" ${chooseSpecialty?'aria-live="polite"':''}>${portPreview}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${placementDescription?`aria-describedby="${placementDescription}"`:''} ${chooseSpecialty&&!specialty?'disabled':''}>Confirmar</button></div>`:'';
   const freeRoute=selected==='route'&&g.free;
   const missing=freeRoute?[]:cost[selected]?.map((n,i)=>Math.max(0,n-p.hand[i]))??[];
   let buildMessage='Comercia, construye o cede el turno.';
@@ -927,6 +927,8 @@ document.addEventListener('input',event=>{
     const choice=specializations[event.target.value];
     preview.specialty=choice?event.target.value:undefined;
     $('#specialty-benefit').textContent=choice?.benefit??'La especialización se mantiene toda la partida.';
+    const marketPreview=$('#placement-port');
+    if(marketPreview)marketPreview.innerHTML=previewPort(room.game,room.me,preview);
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
@@ -1228,13 +1230,16 @@ document.addEventListener('keydown',e=>{
     e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
 });
-function previewPort(game,player,at){
+function previewPort(game,player,{at,type,specialty}){
+  const upgrading=type==='exchange'&&!game.bank;
+  if(type!=='post'&&!upgrading)return '';
   if(!game.map.ports.some(({e})=>{
     const edge=game.map.edges[e];
     return edge.a===at||edge.b===at;
   }))return '';
-  const withPost={...game,buildings:{...game.buildings,[at]:{p:player,level:1}}};
-  return game.bank?previewBankRates(game,withPost,player):previewMarketPrices(game,withPost,player);
+  const building={p:player,level:upgrading?2:1,specialty};
+  const projected={...game,buildings:{...game.buildings,[at]:building}};
+  return game.bank?previewBankRates(game,projected,player):previewMarketPrices(game,projected,player);
 }
 function previewBankRates(game,withPost,player){
   const improvements=new Map();
