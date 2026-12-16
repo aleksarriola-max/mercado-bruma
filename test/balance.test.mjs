@@ -44,3 +44,31 @@ test('Dos rivales pueden intercambiar excedentes conservando la reserva',()=>{
   const conserved=traded.players.reduce((sum,p)=>sum.map((n,i)=>n+p.hand[i]),empty());
   assert.deepEqual(traded.bank.map((n,i)=>n+conserved[i]),[19,19,19,19,19]);
 });
+
+test('Un rival puede completar una ruta mediante dos canjes que puede pagar',()=>{
+  const {game,rng}=table({classic:true});
+  game.players[0].role='adaptive';
+  const port=game.map.ports.find(entry=>entry.g===-1);
+  game.buildings[game.map.edges[port.e].a]={p:0,level:1};
+  game.players[0].hand=[0,0,3,0,3,0];
+  game.bank=[19,19,16,19,16];
+  assert.ok(legal(game,0,'route').length);
+
+  const noClay=structuredClone(game);
+  noClay.players[1].hand[3]=noClay.bank[3];
+  noClay.bank[3]=0;
+  assert.equal(automatic(noClay,0).type,'end');
+  assert.equal(automatic(game,0,11).type,'end');
+
+  const first=automatic(game,0);
+  assert.deepEqual(first,{type:'barter',give:2,get:0});
+  const afterFirst=apply(game,0,first,rng);
+  const second=automatic(afterFirst,0,1);
+  assert.deepEqual(second,{type:'barter',give:4,get:3});
+  const afterSecond=apply(afterFirst,0,second,rng);
+  const route=automatic(afterSecond,0,2);
+  assert.equal(route.type,'route');
+  const built=apply(afterSecond,0,route,rng);
+  assert.equal(built.routes[route.at],0);
+  assert.deepEqual(built.bank,[19,19,19,19,19]);
+});
