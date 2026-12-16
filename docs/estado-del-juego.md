@@ -258,3 +258,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Explicar la bonificación antes de confirmar según el cruce, las reglas de la mesa y las bolsas propias. Anunciar el cambio de descripción sin mover el foco.
 - **Evidencia.** Chromium a 390 px verificó el aviso en un cruce interior, la bonificación de 1 M en un muelle, una mesa sin contratos y una segunda bolsa Portuaria en un muelle. El selector conservó el foco y la descripción accesible reflejó el contexto. Se confirmó la elección en los cuatro casos. Una prueba del motor verifica que un muelle rival o una bolsa interior no aumentan la recompensa y que dos bolsas propias en muelles suman en total 1 M por embarque. [Captura](auditoria/portuaria-interior.webp)
 - **Pendiente.** Probar si una persona nueva puede elegir con confianza entre Portuaria y Comercial para su primer puerto.
+
+## Ciclo 33 · Mostrar los terrenos que aprovechan una especialización
+
+- **Situación inicial.** Agrícola e Industrial enumeraban los materiales aptos en general. La revisión no decía cuáles estaban junto a esta bolsa ni si el Dragón vigía custodiaba alguno.
+- **Criterio.** Mostrar el material y el número de cada región vecina que recibe la bonificación. Identificar una región custodiada y orientar al jugador si el cruce no tiene terrenos aptos. Usar la misma regla para la ayuda y la tirada.
+- **Evidencia.** En Chromium a 390 px, una bolsa mixta distinguió grano custodiado de terrenos que aprovechan Industrial. En otro cruce, Agrícola explicó qué terreno buscar y la elección Industrial se confirmó con teclado. El selector conservó el foco y su descripción accesible se actualizó. La prueba del motor recorrió los cinco materiales para ambas ventajas y comprobó el bloqueo por el Dragón vigía. [Captura](auditoria/especialidad-productiva.webp)
+- **Pendiente.** Comprobar si los nombres de los materiales y sus números bastan para que una persona nueva compare las dos especializaciones.

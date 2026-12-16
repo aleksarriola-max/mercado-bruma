@@ -405,6 +405,9 @@ function market(s,p,g,buy){
   note(s,`${player.name} ${buy?'compró':'vendió'} ${goods[g].toLowerCase()} por ${price} M.`);
 }
 const bag=()=>Array.from({length:36},(_,i)=>2+i%6+Math.floor(i/6));
+export function specialtyYieldBonus(specialty,material){
+  return Number(specialty==='agriculture'&&[1,2].includes(material)||specialty==='industry'&&[3,4].includes(material));
+}
 function roll(s,p,rng){
   const noSeven=s.rules.opening&&s.round<=2;
   let a,b,n;
@@ -447,9 +450,9 @@ function roll(s,p,rng){
       const b=s.buildings[v];
       if(b){
         occupied=true;
-        const bonus=b.specialty==='agriculture'&&[1,2].includes(t.g)||b.specialty==='industry'&&[3,4].includes(t.g);
+        const bonus=specialtyYieldBonus(b.specialty,t.g);
         const yieldBonus=season==='harvest'&&t.g===1||season==='rain'&&t.g===0;
-        demand[b.p][t.g]+=b.level+Number(bonus)+Number(yieldBonus);
+        demand[b.p][t.g]+=b.level+bonus+Number(yieldBonus);
       }
     }
     if(occupied)producing.push(id);

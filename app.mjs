@@ -1,4 +1,4 @@
-import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,hasHarborBonus,matchFormats,objectives,playerColor,prestigeCard,quote,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations} from './engine.mjs?v=ritmo';
+import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,hasHarborBonus,matchFormats,objectives,playerColor,prestigeCard,quote,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations,specialtyYieldBonus} from './engine.mjs?v=ritmo';
 import {localRequest} from './local.mjs?v=ritmo';
 import {changes,playMotion} from './motion.mjs?v=ritmo';
 import {createSound} from './sound.mjs?v=ritmo';
@@ -1240,6 +1240,16 @@ function portAtCrossing(game,vertex){
   });
 }
 function specialtyBenefit(game,player,{at,specialty}){
+  if(specialty==='agriculture'||specialty==='industry'){
+    const affected=game.map.vertices[at].tiles.flatMap(id=>{
+      const tile=game.map.tiles[id];
+      if(!tile.n||!specialtyYieldBonus(specialty,tile.g))return [];
+      return [`${goods[tile.g]} con ${tile.n}${id===game.auditor?' (custodiado por el Dragón vigía)':''}`];
+    });
+    if(affected.length)return '1 unidad adicional por cada región que produzca · '+affected.join(' · ')+'.';
+    const materials=goods.filter((_,i)=>specialtyYieldBonus(specialty,i)).map(name=>name.toLowerCase());
+    return `Busca un cruce vecino a ${materials.join(' o ')} para aprovecharla.`;
+  }
   if(specialty!=='harbor')return specializations[specialty]?.benefit??'La especialización se mantiene toda la partida.';
   if(!game.rules.contracts)return 'La ventaja Portuaria requiere contratos de embarque.';
   if(!portAtCrossing(game,at))return 'Este cruce queda fuera de los muelles. La ventaja Portuaria requiere una bolsa en un muelle.';

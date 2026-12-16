@@ -45,6 +45,31 @@ test('Portuaria da una sola moneda extra si la bolsa ocupa un muelle propio',()=
   assert.equal(shipmentReward(game,player,contract),initial+1);
 });
 
+test('Agrícola e Industrial suman una unidad solo en sus regiones productivas',()=>{
+  for(const [specialty,eligible] of [['agriculture',[1,2]],['industry',[3,4]]]){
+    for(const material of [0,1,2,3,4]){
+      const rng=random(27);
+      const game=create([{name:'Ana'},{name:'Beto'},{name:'Cora'}],rng);
+      const player=game.active;
+      const region=game.map.tiles.findIndex(tile=>tile.g===material&&!tile.island);
+      const tile=game.map.tiles[region];
+      game.map.tiles.forEach(other=>{if(other.n===2)other.n=3;});
+      tile.n=2;
+      game.buildings[tile.vs[0]]={p:player,level:2,specialty};
+      game.phase='roll';
+      game.dice=[2];
+      const roll={type:'roll'};
+      const produced=apply(game,player,roll,rng);
+      const received=produced.players[player].hand[material]-game.players[player].hand[material];
+      assert.equal(received,eligible.includes(material)?3:2);
+
+      game.auditor=region;
+      const blocked=apply(game,player,roll,rng);
+      assert.equal(blocked.players[player].hand[material],game.players[player].hand[material]);
+    }
+  }
+});
+
 for(const size of [3,4]){
   test(`Partidas completas con ${size} bots y contratos opcionales`,()=>{
     for(let i=1;i<=12;i++){
