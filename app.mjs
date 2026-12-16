@@ -201,6 +201,7 @@ function receive(next){
       const after=next.game.players[next.me].hand;
       motion.cargo=after.slice(0,goods.length).map((amount,i)=>Math.max(0,amount-before[i]));
       const coins=Math.max(0,after[5]-before[5]);
+      motion.coins=coins;
       const gains=[bundleText(motion.cargo),coins?coins+' '+(coins===1?'moneda':'monedas'):''].filter(Boolean).join(' + ');
       if(gains||next.game.phase==='build'){
         rollReceipt={id:next.game.id,seat:next.me,turn:next.game.turn,serial:next.game.rollSerial,

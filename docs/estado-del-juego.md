@@ -156,3 +156,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Continuar desde el momento actual de la animación si la tirada y la fase siguen vigentes. Cancelar el acercamiento al abandonar el mapa 3D o tomar el control de la cámara.
 - **Evidencia.** La regresión en `test/board3d.test.mjs` reemplaza el tablero en el punto de máximo acercamiento. Antes se perdía el encuadre. Después se conserva y vuelve a su posición al terminar. También verifica que salir del mapa 3D cancele el efecto. En Chromium a 840 px se provocó el redibujado al ocultar la guía durante una tirada con una sola región productiva. El marcador pasó de 39,55 % a 39,32 % del ancho, siguió moviéndose y volvió a su posición inicial. [Captura](auditoria/continuidad-camara.webp)
 - **Pendiente.** Confirmar la transición en una sala entre dos dispositivos reales mientras otro asiento cambia de presencia.
+
+## Ciclo 19 · Distinguir por sonido el resultado de los dados
+
+- **Situación inicial.** Recibir una moneda de compensación y quedarse sin premio activaban los mismos tres golpes de dados. La tirada con mercancías ya tenía un tono propio.
+- **Criterio.** Añadir dos notas breves para la moneda y mantener el tono de las mercancías. Las señales siguen a los dados y se adelantan con movimiento reducido. Respetar el ajuste de efectos y evitar que el sonido se repita al recargar.
+- **Evidencia.** `node --test --test-isolation=none test/dragon-sound.test.mjs` comprueba los tres resultados con el reloj de audio controlado. Antes la moneda activaba tres notas. Después, los dados solos activan tres, las mercancías cuatro y la moneda cinco. La señal de moneda se programa a 0,84 segundos de la primera nota de los dados y a 0,22 con movimiento reducido. Pasaron las 46 pruebas y la compilación estática.
+- **Pendiente.** Escuchar las señales con jugadores en altavoces de teléfono y comprobar que se distinguen con la música activa.

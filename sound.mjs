@@ -75,8 +75,16 @@ export function createSound(){
       :change.trade?[67,74,79]
       :change.buildings?.length||change.routes?.length?[48,57]
       :change.rolled?[44,50,47]:[];
-    if(change.rolled&&change.cargo?.some(Boolean))voice(effectsBus,76,now+.84,.27,.18,'sine');
     notes.forEach((n,i)=>voice(effectsBus,n,now+i*.075,.24,.28,i===0?'triangle':'sine'));
+    const gathered=change.cargo?.some(Boolean);
+    if(change.rolled&&(change.coins||gathered)){
+      const result=now+(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : .84);
+      if(gathered)voice(effectsBus,76,result,.27,.18,'sine');
+      if(change.coins){
+        voice(effectsBus,81,result,.17,.19,'triangle');
+        voice(effectsBus,86,result+.055,.14,.13,'sine');
+      }
+    }
   }
   return {unlock,toggle,play,settings:()=>({...settings}),mix};
 }
