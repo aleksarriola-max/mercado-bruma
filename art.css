@@ -455,3 +455,7 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 @keyframes card-light{to{transform:translateX(110%)}}
 .island-port.trade-arrival{box-shadow:0 0 0 3px #ffdc89,0 0 20px #ffdc8966}
 @media(prefers-reduced-motion:reduce){.card-reveal .card-illustration::after{animation:none}}
+
+.dragon-guard-status{display:flex;align-items:center;gap:8px;margin:0;padding:6px 12px;border-top:1px dashed #8c8780;background:#20282f;color:#fff0d5;font-size:12px}
+.dragon-guard-status b,.island-token .blocked-symbol{display:inline-grid;place-items:center;min-width:16px;min-height:16px;border:1px solid currentColor;border-radius:3px;font-size:14px;line-height:1}
+.has-3d .island-token.island-audit{outline:1px dashed #fff1d2;outline-offset:2px}

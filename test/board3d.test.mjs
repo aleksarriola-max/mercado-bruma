@@ -9,8 +9,9 @@ function makeGame(seed){
   return create([{name:'Luz'},{bot:true},{bot:true}],rng);
 }
 
-test('La cámara 3D proyecta regiones, cruces y puertos para varios mapas y anchos',t=>{
-  let rendered,board;
+test('La cámara 3D encuadra varios mapas y respeta el control manual durante la producción',t=>{
+  let rendered,board,frame,time=0;
+  const motion={matches:true,addEventListener(){},removeEventListener(){}};
   t.after(()=>board?.dispose());
   class Renderer {
     domElement={className:'',setAttribute(){},addEventListener(){}};
@@ -21,8 +22,8 @@ test('La cámara 3D proyecta regiones, cruces y puertos para varios mapas y anch
   }
   class Observer {observe(){} disconnect(){}}
   for(const [key,value] of Object.entries({
-    ResizeObserver:Observer,matchMedia:()=>({matches:true,addEventListener(){},removeEventListener(){}}),
-    requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},devicePixelRatio:1
+    ResizeObserver:Observer,matchMedia:()=>motion,document:{hidden:false},performance:{now:()=>time},
+    requestAnimationFrame:callback=>{frame=callback;return 1;},cancelAnimationFrame:()=>{},devicePixelRatio:1
   })){
     const old=Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{value,configurable:true});
@@ -59,4 +60,38 @@ test('La cámara 3D proyecta regiones, cruces y puertos para varios mapas y anch
       assert.equal(markers[0].element.style.left,previous);
     }
   }
+
+  const game=makeGame(73);
+  game.phase='build';
+  const stage={clientWidth:840,clientHeight:610,isConnected:true,prepend(){},
+    classList:{add(){},toggle(){},contains(){return false;}},addEventListener(){}};
+  const markers=game.map.tiles.map((_,region)=>({region,element:{style:{}}}));
+  board.mount(stage,game,markers,null,null);
+  const nearCenter=markers.find(({element:{style}})=>
+    Math.abs(parseFloat(style.left)-50)<20&&Math.abs(parseFloat(style.top)-50)<20);
+  assert.ok(nearCenter);
+  game.production=[nearCenter.region];
+  motion.matches=false;
+  board.controls.move(12,0);
+  board.mount(stage,game,markers,null,{rolled:true});
+  const manual=rendered.camera.position.clone();
+  frame(time+=1330);
+  assert.ok(rendered.camera.position.equals(manual),'La producción debe respetar el ángulo manual');
+
+  board.controls.reset();
+  board.mount(stage,game,markers,null,{rolled:true});
+  const reset=rendered.camera.position.clone();
+  frame(time+=1330);
+  assert.ok(rendered.camera.position.distanceTo(reset)>.1,'Restablecer la cámara vuelve a habilitar el acercamiento');
+  const focused=rendered.camera.position.clone();
+  board.mount({...stage},game,markers,null,{rolled:false});
+  assert.ok(rendered.camera.position.distanceTo(focused)<.001,'Actualizar la presencia conserva el acercamiento');
+  frame(time+=1000);
+  assert.ok(rendered.camera.position.distanceTo(reset)<.001,'La animación vuelve al encuadre inicial');
+
+  board.mount(stage,game,markers,null,{rolled:true});
+  frame(time+=1330);
+  board.detach();
+  board.mount(stage,game,markers,null,null);
+  assert.ok(rendered.camera.position.distanceTo(reset)<.001,'Salir del mapa 3D cancela el acercamiento');
 });
