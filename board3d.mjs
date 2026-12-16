@@ -459,6 +459,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     },
     scale(delta){
       manualView=true;
+      victoryOrbit=null;
       productionFocus=null;
       zoom=clampBoard(zoom+delta,.82,1.34);
       viewDirty=true;
@@ -560,19 +561,34 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
         points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
       if(clustered)productionFocus={start:performance.now()+680,gameId:game.id,phase:game.phase,roll:game.rollSerial};
     }
-    let drag=null;
+    const pointers=new Map();
+    let touchGesture=false;
+    const pinchDistance=()=>{
+      const [first,second]=pointers.values();
+      return Math.hypot(first.x-second.x,first.y-second.y);
+    };
     host.addEventListener('pointerdown',event=>{
-      if(event.button!==0||event.target.closest('button'))return;
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+      if(event.button!==0||event.target.closest('button')||pointers.size>=2)return;
+      const isTouch=event.pointerType==='touch';
+      if(pointers.size&&(!isTouch||!touchGesture))return;
+      touchGesture=isTouch;
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
       host.setPointerCapture(event.pointerId);
     });
     host.addEventListener('pointermove',event=>{
-      if(!drag||drag.id!==event.pointerId)return;
-      controls.move(event.clientX-drag.x,event.clientY-drag.y);
-      drag.x=event.clientX;
-      drag.y=event.clientY;
+      const point=pointers.get(event.pointerId);
+      if(!point)return;
+      const dx=event.clientX-point.x,dy=event.clientY-point.y;
+      const distance=pointers.size===2?pinchDistance():0;
+      point.x=event.clientX;
+      point.y=event.clientY;
+      if(pointers.size===1)controls.move(dx,dy);
+      else if(distance>0)controls.scale(zoom*(pinchDistance()/distance-1));
     });
-    host.addEventListener('lostpointercapture',()=>{drag=null;});
+    const stopTracking=event=>pointers.delete(event.pointerId);
+    host.addEventListener('pointerup',stopTracking);
+    host.addEventListener('pointercancel',stopTracking);
+    host.addEventListener('lostpointercapture',stopTracking);
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
     return dragonLandingDelay;
   }

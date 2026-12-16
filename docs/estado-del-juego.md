@@ -272,3 +272,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Añadir una marca +1 a las regiones que pueden producir la unidad adicional. Actualizarla al elegir especialización y retirarla al cancelar. Mantener la señal de custodia para los terrenos bloqueados.
 - **Evidencia.** Chromium a 390 px con movimiento reducido, en mapa ilustrado y 3D. En el cruce de prueba, Agrícola tenía un grano custodiado y el mapa mantuvo la marca de bloqueo. Industrial señaló el metal vecino con +1. Financiera y Cancelar retiraron la marca. El selector mantuvo el foco al cambiar y la ayuda siguió describiendo los terrenos mediante texto. [Mapa ilustrado](auditoria/marca-especialidad-flat.webp) · [Mapa 3D](auditoria/marca-especialidad-3d.webp)
 - **Pendiente.** Probar si el marcador se distingue al tocar para acercar y en una pantalla física pequeña.
+
+## Ciclo 35 · Acercar el mapa 3D con dos dedos
+
+- **Situación inicial.** Un segundo dedo reemplazaba al primero en el control de la cámara. Separar los dedos giraba el tablero y podía reducir su ancho aparente.
+- **Criterio.** Usar la distancia entre dos dedos para acercar o alejar sin girar. Un dedo sigue permitiendo girar sobre el mapa y el gesto vertical desplaza la página. «Inicio» vuelve al encuadre inicial.
+- **Evidencia.** En Chromium con pantalla táctil emulada a 390 px, separar los dedos hizo pasar el ancho proyectado del 78,23 % al 105,41 % del área del mapa. Antes bajaba al 62,68 %. Se verificaron el giro con un dedo, el desplazamiento vertical y el regreso al encuadre con «Inicio». La prueba de cámara simula acercar, alejar y cancelar un contacto para comprobar el ángulo y la transición al giro. [Captura](auditoria/pinza-mapa-3d.webp)
+- **Pendiente.** Probar gestos diagonales y cambios entre uno y dos dedos en teléfonos físicos.
