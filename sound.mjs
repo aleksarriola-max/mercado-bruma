@@ -3,6 +3,7 @@ export function createSound(){
   let settings={music:false,effects:false};
   try{settings={...settings,...JSON.parse(localStorage.getItem(key))};}catch{}
   let context,musicBus,effectsBus,timer,step=0,nextBeat=0;
+  const scheduledEffects=new Map();
   const tide=[
     [50,57,62,64,65,64,62,57],[48,55,60,62,64,62,60,55],
     [46,53,58,60,62,60,58,53],[45,52,57,60,64,60,57,52]
@@ -16,6 +17,10 @@ export function createSound(){
     level.gain.exponentialRampToValueAtTime(.0001,when+duration);
     oscillator.connect(level);
     level.connect(bus);
+    if(bus===effectsBus){
+      scheduledEffects.set(oscillator,when);
+      oscillator.onended=()=>scheduledEffects.delete(oscillator);
+    }
     oscillator.start(when);
     oscillator.stop(when+duration+.02);
   }
@@ -35,7 +40,15 @@ export function createSound(){
     if(!context)return;
     const now=context.currentTime;
     musicBus.gain.setTargetAtTime(settings.music&&!document.hidden? .16 : 0,now,.035);
-    effectsBus.gain.setTargetAtTime(settings.effects&&!document.hidden? .24 : 0,now,.035);
+    const effectsAudible=settings.effects&&!document.hidden;
+    effectsBus.gain.setTargetAtTime(effectsAudible? .24 : 0,now,.035);
+    if(!effectsAudible){
+      for(const [oscillator,startsAt] of scheduledEffects){
+        if(startsAt<=now)continue;
+        oscillator.stop(now);
+        scheduledEffects.delete(oscillator);
+      }
+    }
     if(settings.music&&!document.hidden){
       if(timer===undefined){schedule();timer=setInterval(schedule,150);}
     }else if(timer!==undefined){

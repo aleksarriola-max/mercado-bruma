@@ -3,16 +3,18 @@ import {test} from 'node:test';
 import {createSound} from '../sound.mjs';
 
 function audioFixture(t){
-  const starts=[];
-  const settings={effects:true,reduced:false};
+  const starts=[],stops=[];
+  const settings={effects:true,reduced:false,time:2};
   const gain=()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}},connect(){}});
   class AudioContext {
     state='running';
-    currentTime=2;
+    get currentTime(){return settings.time;}
     destination={};
     createGain(){return gain();}
     createOscillator(){
-      return {frequency:{},connect(){},start(time){starts.push([time,this.frequency.value]);},stop(){}};
+      return {frequency:{},connect(){},
+        start(time){starts.push([time,this.frequency.value]);},
+        stop(time){stops.push([time,this.frequency.value]);}};
     }
   }
   const globals={
@@ -25,7 +27,7 @@ function audioFixture(t){
     Object.defineProperty(globalThis,name,{value,configurable:true});
     t.after(()=>previous?Object.defineProperty(globalThis,name,previous):delete globalThis[name]);
   }
-  return {starts,settings};
+  return {starts,stops,settings};
 }
 
 test('El aterrizaje solo suena con efectos activos y respeta el momento del tablero',async t=>{
@@ -73,4 +75,27 @@ test('Las monedas y mercancías tienen señales distintas después de los dados'
   sound.play({rolled:true,cargo:[0],coins:1});
   assert.equal(starts.length,5);
   assert.ok(starts[3][0]<first[0]&&starts[3][0]>starts[2][0]);
+});
+
+test('Silenciar y ocultar la pestaña cancela los efectos que aún no han empezado',async t=>{
+  const {starts,stops,settings}=audioFixture(t);
+  const sound=createSound();
+  await sound.unlock();
+  sound.play({rolled:true,coins:1});
+  settings.time=2.3;
+  document.hidden=true;
+  sound.mix();
+  const coinFrequencies=starts.slice(3).map(([,frequency])=>frequency);
+  assert.deepEqual(stops.filter(([time])=>time===settings.time).map(([,frequency])=>frequency),coinFrequencies);
+
+  document.hidden=false;
+  sound.mix();
+  assert.equal(starts.length,5);
+  sound.play({auditor:true},1.5);
+  settings.time=2.5;
+  await sound.toggle('effects');
+  const dragonFrequencies=starts.slice(5).map(([,frequency])=>frequency);
+  assert.deepEqual(stops.filter(([time])=>time===settings.time).map(([,frequency])=>frequency),dragonFrequencies);
+  await sound.toggle('effects');
+  assert.equal(starts.length,10);
 });

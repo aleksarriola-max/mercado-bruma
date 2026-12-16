@@ -163,3 +163,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Añadir dos notas breves para la moneda y mantener el tono de las mercancías. Las señales siguen a los dados y se adelantan con movimiento reducido. Respetar el ajuste de efectos y evitar que el sonido se repita al recargar.
 - **Evidencia.** `node --test --test-isolation=none test/dragon-sound.test.mjs` comprueba los tres resultados con el reloj de audio controlado. Antes la moneda activaba tres notas. Después, los dados solos activan tres, las mercancías cuatro y la moneda cinco. La señal de moneda se programa a 0,84 segundos de la primera nota de los dados y a 0,22 con movimiento reducido. Pasaron las 46 pruebas y la compilación estática.
 - **Pendiente.** Escuchar las señales con jugadores en altavoces de teléfono y comprobar que se distinguen con la música activa.
+
+## Ciclo 20 · Cancelar efectos pendientes al silenciar
+
+- **Situación inicial.** El juego bajaba el volumen al ocultar la pestaña o desactivar los efectos, pero las notas programadas seguían pendientes. Al volver a activar el sonido antes de su inicio, podían oírse fuera de contexto.
+- **Criterio.** Cancelar efectos que aún no han empezado cuando se desactivan o la pestaña se oculta. Mantener disponible el sonido de las jugadas nuevas al volver.
+- **Evidencia.** La regresión con reloj controlado verifica la cancelación de dos tonos de moneda al ocultar la página y de dos tonos del Dragón vigía al silenciar. En Chromium a 390 px, se observó la cancelación de ambos tonos de la moneda con el botón Efectos y al simular un cambio de visibilidad. La música usa su propio canal y conserva su programación.
+- **Pendiente.** Comprobar la transición en un teléfono físico al pasar de Mercado a otra aplicación mientras hay un efecto pendiente.
