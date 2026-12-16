@@ -743,8 +743,10 @@ function game(g){
   const specialtyPicker=chooseSpecialty?`<div class="specialty-picker"><label for="placement-specialty">Especialización</label>
     <select id="placement-specialty" name="specialty" aria-describedby="specialty-benefit"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}" ${preview.specialty===key?'selected':''}>${entry.name}</option>`).join('')}</select>
     <small id="specialty-benefit">${specialty?.benefit??'La especialización se mantiene toda la partida.'}</small></div>`:'';
+  const openingCoverage=canPreview&&g.phase==='setupPost'?startingPostCoverage(g,me,preview.at):'';
   const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
-    ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${chooseSpecialty&&!specialty?'disabled':''}>Confirmar</button></div>`:'';
+    ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}
+    ${openingCoverage?`<small id="opening-coverage">${openingCoverage}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${openingCoverage?'aria-describedby="opening-coverage"':''} ${chooseSpecialty&&!specialty?'disabled':''}>Confirmar</button></div>`:'';
   const freeRoute=selected==='route'&&g.free;
   const missing=freeRoute?[]:cost[selected]?.map((n,i)=>Math.max(0,n-p.hand[i]))??[];
   let buildMessage='Comercia, construye o cede el turno.';
@@ -1223,6 +1225,16 @@ document.addEventListener('keydown',e=>{
     e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
 });
+function startingPostCoverage(g,player,at){
+  const posts=Object.keys(g.buildings).filter(vertex=>g.buildings[vertex].p===player);
+  if(posts.length!==1)return '';
+  const neighbors=[posts[0],at].flatMap(vertex=>g.map.vertices[vertex].tiles);
+  const materials=new Set(neighbors.map(id=>g.map.tiles[id]).filter(tile=>tile.n&&tile.g>=0).map(tile=>tile.g));
+  const covered=goods.filter((_,i)=>materials.has(i));
+  const missing=goods.filter((_,i)=>cost.route[i]&&!materials.has(i)).map(name=>name.toLowerCase());
+  const routeHint=missing.length?`Para rutas falta cubrir ${missing.join(' y ')}.`:'Madera y arcilla cubiertas para rutas.';
+  return `Materiales vecinos de tus dos puestos · ${covered.join(', ')||'Ninguno'}.<br>${routeHint}`;
+}
 function siteProduction(g,id){
   const tiles=g.map.vertices[id].tiles.map(t=>({tile:g.map.tiles[t],blocked:t===g.auditor}));
   const productive=tiles.filter(({tile})=>tile.n);

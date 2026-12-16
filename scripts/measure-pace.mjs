@@ -21,22 +21,28 @@ function classicIdleCause(game,actor){
 }
 
 function openingCoverage(game){
-  const numbers=game.players.map(()=>new Set());
+  const bySeat=game.players.map(()=>({numbers:new Set(),materials:new Set()}));
   for(const [vertex,{p}] of Object.entries(game.buildings)){
     for(const id of game.map.vertices[vertex].tiles){
       const tile=game.map.tiles[id];
-      if(tile.g>=0&&tile.n)numbers[p].add(tile.n);
+      if(tile.g<0||!tile.n)continue;
+      bySeat[p].numbers.add(tile.n);
+      bySeat[p].materials.add(tile.g);
     }
   }
-  return numbers.map(outcomes=>[...outcomes].reduce((sum,number)=>sum+6-Math.abs(number-7),0));
+  return bySeat.map(({numbers,materials})=>({
+    outcomes:[...numbers].reduce((sum,number)=>sum+6-Math.abs(number-7),0),
+    coversRoute:goods.every((_,i)=>!cost.route[i]||materials.has(i))
+  }));
 }
 
-const openingBucket=()=>({seats:0,rolls:0,produced:0,completed:0,idle:0});
+const openingBucket=()=>({seats:0,rolls:0,produced:0,completed:0,idle:0,routes:0});
 const seeds=Array.from({length:12},(_,index)=>index+1);
 for(const classic of [false,true]){
   let completed=0,idle=0;
   const lengths=[];
   const opening={upToHalf:openingBucket(),overHalf:openingBucket()};
+  const routeCoverage={both:openingBucket(),missing:openingBucket()};
   const completedRolls={seven:0,produced:0,noMaterials:0};
   const idleRolls={...completedRolls};
   const idleCauses={noLegalRecipe:0,canBuildOrBuy:0,canTradeAndBuild:0,bankOutOfStock:0,notEnoughToFinishWithBank:0};
@@ -51,32 +57,38 @@ for(const classic of [false,true]){
     for(let actionCount=0;actionCount<4000&&game.winner===null;actionCount++){
       const actor=game.phase==='discard'?game.discard.findIndex(Boolean):game.active;
       const action=automatic(game,actor,decisions);
+      const openingSeat=game.turn<openingTurnLimit?openingBySeat?.[actor]??[]:[];
       if(action.type==='end'){
         completed++;
         completedRolls[rollResult]++;
-        const openingSeat=game.turn<openingTurnLimit?openingBySeat[actor]:null;
-        if(openingSeat)openingSeat.completed++;
+        for(const bucket of openingSeat)bucket.completed++;
         if(!acted){
           idle++;
           idleRolls[rollResult]++;
-          if(openingSeat)openingSeat.idle++;
+          for(const bucket of openingSeat)bucket.idle++;
           if(classic)idleCauses[classicIdleCause(game,actor)]++;
         }
         acted=false;
-      }else if(game.phase==='build')acted=true;
+      }else if(game.phase==='build'){
+        acted=true;
+        if(action.type==='route')for(const bucket of openingSeat)bucket.routes++;
+      }
       const next=apply(game,actor,action,rng);
       if(game.phase==='setupRoute'&&next.phase==='roll'){
-        openingBySeat=openingCoverage(next).map(outcomes=>{
-          const bucket=outcomes<=18?opening.upToHalf:opening.overHalf;
-          bucket.seats++;
-          return bucket;
+        openingBySeat=openingCoverage(next).map(({outcomes,coversRoute})=>{
+          const buckets=[outcomes<=18?opening.upToHalf:opening.overHalf,coversRoute?routeCoverage.both:routeCoverage.missing];
+          for(const bucket of buckets)bucket.seats++;
+          return buckets;
         });
       }
       if(action.type==='roll'){
         if(game.turn<openingTurnLimit){
-          for(const [i,bucket] of openingBySeat.entries()){
-            bucket.rolls++;
-            if(goods.some((_,g)=>next.players[i].hand[g]>game.players[i].hand[g]))bucket.produced++;
+          for(const [i,buckets] of openingBySeat.entries()){
+            const produced=goods.some((_,g)=>next.players[i].hand[g]>game.players[i].hand[g]);
+            for(const bucket of buckets){
+              bucket.rolls++;
+              if(produced)bucket.produced++;
+            }
           }
         }
         const before=game.players[actor].hand,after=next.players[actor].hand;
@@ -100,6 +112,7 @@ for(const classic of [false,true]){
     completedRolls,
     idleRolls,
     opening,
+    routeCoverage,
     ...(classic?{idleCauses}:{})
   });
 }
