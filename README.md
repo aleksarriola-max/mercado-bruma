@@ -2,6 +2,8 @@
 
 Juego web de comercio por turnos para tres o cuatro colonias. Funda puestos, conecta rutas y gana influencia negociando mercancías. Cada compra o venta modifica el precio y los puertos permiten acceder a contratos de embarque.
 
+[Estado del juego, lista de trabajo y Dragón vigía](docs/estado-del-juego.md)
+
 ## Jugar
 
 Requiere Node.js 22 o posterior. No hay dependencias que instalar.
@@ -105,3 +107,10 @@ Ejecuta `npm start` con Node.js 22 o posterior. Abre el servidor en el navegador
 El navegador guarda el asiento. Si se corta la conexión, espera a que termine la reconexión. Si pulsaste **Salir**, el menú ofrece **Volver a la sala** desde el mismo navegador. Las salas sin participantes conectados se detienen y tienen siete días de inactividad antes de caducar. El servidor guarda las jugadas y las claves de asiento en `data/`, que no se sube a GitHub. Configura `MERCADO_DATA_DIR` en un disco persistente si alojas el servidor. Usa un solo proceso de Mercado por directorio de datos.
 
 GitHub Pages ofrece la versión instalable para partidas locales contra bots. Para partidas privadas, usa el servidor de este repositorio.
+
+
+### Copias de seguridad de las salas
+
+Detén el proceso de Node antes de copiar el directorio definido en `MERCADO_DATA_DIR` para obtener una copia coherente de todas las salas. Para restaurarla, usa otro directorio, conserva los permisos de acceso y arranca un solo proceso apuntando a esa copia. Los archivos contienen claves de asiento. Guárdalos en almacenamiento privado, fuera del repositorio y del sitio público.
+
+Si un archivo de sala contiene JSON ilegible o metadatos inválidos, el servidor registra su nombre y conserva el archivo sin cargarlo. Las demás salas arrancan con normalidad. Puedes recuperar esa sala desde una copia válida con el proceso detenido. La caducidad de siete días se sigue aplicando al restaurar salas válidas.
