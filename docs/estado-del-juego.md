@@ -265,3 +265,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Mostrar el material y el número de cada región vecina que recibe la bonificación. Identificar una región custodiada y orientar al jugador si el cruce no tiene terrenos aptos. Usar la misma regla para la ayuda y la tirada.
 - **Evidencia.** En Chromium a 390 px, una bolsa mixta distinguió grano custodiado de terrenos que aprovechan Industrial. En otro cruce, Agrícola explicó qué terreno buscar y la elección Industrial se confirmó con teclado. El selector conservó el foco y su descripción accesible se actualizó. La prueba del motor recorrió los cinco materiales para ambas ventajas y comprobó el bloqueo por el Dragón vigía. [Captura](auditoria/especialidad-productiva.webp)
 - **Pendiente.** Comprobar si los nombres de los materiales y sus números bastan para que una persona nueva compare las dos especializaciones.
+
+## Ciclo 34 · Señalar la bonificación de una bolsa en el mapa
+
+- **Situación inicial.** La descripción Agrícola o Industrial nombraba los terrenos, pero el jugador tenía que buscarlos en el mapa para relacionarlos con la bolsa que estaba revisando.
+- **Criterio.** Añadir una marca +1 a las regiones que pueden producir la unidad adicional. Actualizarla al elegir especialización y retirarla al cancelar. Mantener la señal de custodia para los terrenos bloqueados.
+- **Evidencia.** Chromium a 390 px con movimiento reducido, en mapa ilustrado y 3D. En el cruce de prueba, Agrícola tenía un grano custodiado y el mapa mantuvo la marca de bloqueo. Industrial señaló el metal vecino con +1. Financiera y Cancelar retiraron la marca. El selector mantuvo el foco al cambiar y la ayuda siguió describiendo los terrenos mediante texto. [Mapa ilustrado](auditoria/marca-especialidad-flat.webp) · [Mapa 3D](auditoria/marca-especialidad-3d.webp)
+- **Pendiente.** Probar si el marcador se distingue al tocar para acercar y en una pantalla física pequeña.

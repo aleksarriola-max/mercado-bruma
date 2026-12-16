@@ -460,3 +460,14 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 .dragon-guard-status{display:flex;align-items:center;gap:8px;margin:0;padding:6px 12px;border-top:1px dashed #8c8780;background:#20282f;color:#fff0d5;font-size:12px}
 .dragon-guard-status b,.island-token .blocked-symbol{display:inline-grid;place-items:center;min-width:16px;min-height:16px;border:1px solid currentColor;border-radius:3px;font-size:14px;line-height:1}
 .has-3d .island-token.island-audit{outline:1px dashed #fff1d2;outline-offset:2px}
+
+
+.specialty-yield-marker { display: none; pointer-events: none; }
+.tile.specialty-yield .specialty-yield-marker { display: inline; }
+.tile .specialty-yield-marker circle { fill: #17343e; stroke: #ffe9a2; stroke-width: 1.5px; }
+.tile .specialty-yield-marker text { fill: #ffe9a2; font-size: 14px; font-weight: 800; }
+.island-markers .island-token.specialty-yield .specialty-yield-marker {
+  display: grid; place-items: center; position: absolute; bottom: -8px; right: -7px;
+  min-width: 19px; height: 19px; padding: 0 2px; border: 1px solid #ffe9a2; border-radius: 50%;
+  background: #17343e; color: #ffe9a2; font-size: 10px; font-weight: 800;
+}

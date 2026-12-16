@@ -101,7 +101,7 @@ function islandMarkers(host,g){
     Object.assign(attributes,audit?{tile:i}:{inspect:''});
     const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
     button('island-token'+(blocked?' island-audit auditor-piece':'')+([6,8].includes(tile.n)?' island-hot':''),
-      label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${blocked?'<b class="blocked-symbol" aria-hidden="true">×</b>':''}${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}`,attributes,{region:i});
+      label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${blocked?'<b class="blocked-symbol" aria-hidden="true">×</b>':''}${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}${tile.n?'<span class="specialty-yield-marker" aria-hidden="true">+1</span>':''}`,attributes,{region:i});
   });
   for(const {e,g:kind} of g.map.ports){
     if(kind===-2)continue;
@@ -132,6 +132,7 @@ function drawIsland(change){
       if(sceneUnavailable||scene3D)return;
       scene3D=renderer;
       drawIsland();
+      syncSpecialtyMarkers();
     }).catch(fallbackIsland);
     return;
   }
@@ -503,7 +504,7 @@ function map(g){
     <polygon class="terrain-rim" points="${landHex}"/></g>
     ${freightRoute?.origin===i?`<g transform="translate(-24 -18) ${upright}"><circle r="10" class="harbor-buoy"/><text y="4" class="port">O</text></g>`:''}
     <text x="0" y="-28" class="tile-crest">${t.g===-2?'?':j===5?'≈':glyph[j]}</text>
-    ${t.n?`<g transform="translate(0 12) ${upright}"><circle r="14" class="chip"/><text y="4" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="10" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text></g>`:''}
+    ${t.n?`<g transform="translate(0 12) ${upright}"><circle r="14" class="chip"/><text y="4" class="number ${[6,8].includes(t.n)?'hot':''}">${t.n}</text><text y="10" class="pips">${'•'.repeat(6-Math.abs(t.n-7))}</text><g class="specialty-yield-marker" transform="translate(29 1)" aria-hidden="true"><circle r="13"/><text y="5">+1</text></g></g>`:''}
     ${blocked?`<g transform="translate(21 -19) ${upright}" class="auditor-piece" aria-hidden="true"><path d="M-14 0L0 -14 14 0 0 14Z" fill="#381f37" stroke="#fff1d2" stroke-width="2"/><text y="5" class="auditor" font-size="16">×</text></g>`:''}</g>`;
   }).join('');
   const ports=g.map.ports.filter(port=>port.g!==-2).map(({g:j,e:id})=>{
@@ -811,6 +812,7 @@ function render(change){
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
   const dragonLandingDelay=drawIsland(change);
+  syncSpecialtyMarkers();
   if(selector)activeMapTarget(selector)?.focus();
   else if(control&&!dialog.open){
     const {act:turnControl,local:tool}=control;
@@ -927,6 +929,7 @@ document.addEventListener('input',event=>{
     const choice=specializations[event.target.value];
     preview.specialty=choice?event.target.value:undefined;
     $('#specialty-benefit').textContent=specialtyBenefit(room.game,room.me,preview);
+    syncSpecialtyMarkers();
     const marketPreview=$('#placement-port');
     if(marketPreview){
       const prices=previewPort(room.game,room.me,preview);
@@ -1239,12 +1242,25 @@ function portAtCrossing(game,vertex){
     return edge.a===vertex||edge.b===vertex;
   });
 }
+function specialtyRegions(game,{at,specialty}){
+  return game.map.vertices[at].tiles.filter(id=>{
+    const tile=game.map.tiles[id];
+    return tile.n&&specialtyYieldBonus(specialty,tile.g);
+  });
+}
+function syncSpecialtyMarkers(){
+  const game=room?.game;
+  const regions=game&&preview?.type==='exchange'&&preview.specialty&&game.moves.exchange.includes(preview.at)
+    ?specialtyRegions(game,preview).filter(id=>id!==game.auditor):[];
+  for(const marker of app.querySelectorAll('.island-stage [data-region]')){
+    marker.classList.toggle('specialty-yield',regions.includes(Number(marker.dataset.region)));
+  }
+}
 function specialtyBenefit(game,player,{at,specialty}){
   if(specialty==='agriculture'||specialty==='industry'){
-    const affected=game.map.vertices[at].tiles.flatMap(id=>{
+    const affected=specialtyRegions(game,{at,specialty}).map(id=>{
       const tile=game.map.tiles[id];
-      if(!tile.n||!specialtyYieldBonus(specialty,tile.g))return [];
-      return [`${goods[tile.g]} con ${tile.n}${id===game.auditor?' (custodiado por el Dragón vigía)':''}`];
+      return `${goods[tile.g]} con ${tile.n}${id===game.auditor?' (custodiado por el Dragón vigía)':''}`;
     });
     if(affected.length)return '1 unidad adicional por cada región que produzca · '+affected.join(' · ')+'.';
     const materials=goods.filter((_,i)=>specialtyYieldBonus(specialty,i)).map(name=>name.toLowerCase());
