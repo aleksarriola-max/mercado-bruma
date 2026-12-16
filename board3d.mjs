@@ -492,11 +492,18 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(animation)cancelAnimationFrame(animation);
     animation=0;
     stage=null;
+  }
+  function detach(){
+    releaseStage();
     productionFocus=null;
   }
   function mount(host,game,markers,preview,change){
     releaseStage();
     stage=host;
+    if(productionFocus&&(motion.matches||preview||change?.rolled||change?.victory||
+      productionFocus.gameId!==game.id||productionFocus.phase!==game.phase||productionFocus.roll!==game.rollSerial)){
+      productionFocus=null;
+    }
     host.classList.toggle('placing-post',game.phase==='setupPost'&&markers.some(m=>m.vertex!==undefined));
     const key=JSON.stringify(game.map);
     if(key!==mapKey){
@@ -551,7 +558,7 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       const clustered=points.length===produced.length&&points.every(point=>
         Math.abs(point.x)<.55&&Math.abs(point.y)<.55&&
         points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
-      if(clustered)productionFocus={start:performance.now()+680};
+      if(clustered)productionFocus={start:performance.now()+680,gameId:game.id,phase:game.phase,roll:game.rollSerial};
     }
     let drag=null;
     host.addEventListener('pointerdown',event=>{
@@ -569,8 +576,8 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
     return dragonLandingDelay;
   }
-  return {mount,controls,detach:releaseStage,dispose(){
-    releaseStage();
+  return {mount,controls,detach,dispose(){
+    detach();
     motion.removeEventListener('change',onMotionChange);
     observer.disconnect();
     disposeGroup(world);

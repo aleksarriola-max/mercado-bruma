@@ -83,4 +83,15 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
   const reset=rendered.camera.position.clone();
   frame(time+=1330);
   assert.ok(rendered.camera.position.distanceTo(reset)>.1,'Restablecer la cámara vuelve a habilitar el acercamiento');
+  const focused=rendered.camera.position.clone();
+  board.mount({...stage},game,markers,null,{rolled:false});
+  assert.ok(rendered.camera.position.distanceTo(focused)<.001,'Actualizar la presencia conserva el acercamiento');
+  frame(time+=1000);
+  assert.ok(rendered.camera.position.distanceTo(reset)<.001,'La animación vuelve al encuadre inicial');
+
+  board.mount(stage,game,markers,null,{rolled:true});
+  frame(time+=1330);
+  board.detach();
+  board.mount(stage,game,markers,null,null);
+  assert.ok(rendered.camera.position.distanceTo(reset)<.001,'Salir del mapa 3D cancela el acercamiento');
 });

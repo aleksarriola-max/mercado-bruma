@@ -149,3 +149,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Conservar el encuadre tras girar o acercar la cámara manualmente. Al pulsar «Inicio», recuperar el encuadre inicial y permitir el acercamiento de producción cuando corresponda.
 - **Evidencia.** `node --test --test-isolation=none test/board3d.test.mjs` reproduce una tirada con un reloj de animación controlado. También se probó una tirada de dos en Chromium a 840 px con una única región productiva. Su marcador se desplazó 0 puntos porcentuales tras girar y 1,24 tras pulsar «Inicio». Al girar con movimiento reducido el marcador también permaneció fijo. Pasaron las 45 pruebas y la compilación estática. [Captura](auditoria/camara-manual.webp)
 - **Pendiente.** Probar giro y zoom en un teléfono físico durante una tirada de otra persona.
+
+## Ciclo 18 · Mantener el acercamiento al actualizar el tablero
+
+- **Situación inicial.** Si la mesa redibujaba el tablero 3D durante el acercamiento de producción, la cámara saltaba al encuadre inicial aunque se estuviera mostrando la misma tirada.
+- **Criterio.** Continuar desde el momento actual de la animación si la tirada y la fase siguen vigentes. Cancelar el acercamiento al abandonar el mapa 3D o tomar el control de la cámara.
+- **Evidencia.** La regresión en `test/board3d.test.mjs` reemplaza el tablero en el punto de máximo acercamiento. Antes se perdía el encuadre. Después se conserva y vuelve a su posición al terminar. También verifica que salir del mapa 3D cancele el efecto. En Chromium a 840 px se provocó el redibujado al ocultar la guía durante una tirada con una sola región productiva. El marcador pasó de 39,55 % a 39,32 % del ancho, siguió moviéndose y volvió a su posición inicial. [Captura](auditoria/continuidad-camara.webp)
+- **Pendiente.** Confirmar la transición en una sala entre dos dispositivos reales mientras otro asiento cambia de presencia.
