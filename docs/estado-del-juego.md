@@ -170,3 +170,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Cancelar efectos que aún no han empezado cuando se desactivan o la pestaña se oculta. Mantener disponible el sonido de las jugadas nuevas al volver.
 - **Evidencia.** La regresión con reloj controlado verifica la cancelación de dos tonos de moneda al ocultar la página y de dos tonos del Dragón vigía al silenciar. En Chromium a 390 px, se observó la cancelación de ambos tonos de la moneda con el botón Efectos y al simular un cambio de visibilidad. La música usa su propio canal y conserva su programación.
 - **Pendiente.** Comprobar la transición en un teléfono físico al pasar de Mercado a otra aplicación mientras hay un efecto pendiente.
+
+## Ciclo 21 · Guiar el turno después de un siete
+
+- **Situación inicial.** Al confirmar el descarte se perdía el foco. Si otra colonia aún debía descartar, la guía podía sugerir revisar la producción aunque todavía quedaba pendiente mover al Dragón vigía.
+- **Criterio.** Explicar la espera tras un siete. Si quedan descartes, llevar el foco al estado de espera. Cuando termine y sea tu turno, enfocar un destino válido del Dragón vigía. Mantener el canje cerrado hasta que se complete ese movimiento.
+- **Evidencia.** Chromium a 390 px con movimiento reducido. En una mesa local de Reserva clásica se forzó una tirada de siete con ocho maderas y se descartaron cuatro. El foco pasó al mapa y Enter movió al dragón. El canje quedó habilitado y se verificaron las cuatro maderas en la mano y quince en la reserva. En una sala privada con dos descartes pendientes, el foco pasó de la espera al mapa al recibir el descarte del invitado. Se volvió a comprobar la habilitación del canje tras mover al dragón. [Captura de la espera](auditoria/espera-descartes.webp)
+- **Pendiente.** Verificar el anuncio de espera y de destino del Dragón vigía con un lector de pantalla.

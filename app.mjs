@@ -191,6 +191,10 @@ function receive(next){
     if(dialog.open&&dialog.querySelector('#barter-form')&&
       (next.game?.turn!==room?.game?.turn||next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
     const previous=room?.game,incoming=next.game;
+    const discardFinished=dialog.open&&dialog.querySelector('#discard-form')&&
+      (incoming?.phase!=='discard'||incoming.turn!==previous?.turn||!incoming.discard[next.me]);
+    const wasWaitingForDiscards=previous?.phase==='discard'&&document.activeElement?.id==='turn-status';
+    if(discardFinished)dialog.close();
     if(previous?.phase!==incoming?.phase||previous?.turn!==incoming?.turn||
       previous?.step!==incoming?.step||previous?.active!==incoming?.active){
       selected='';card='';preview=null;
@@ -211,6 +215,9 @@ function receive(next){
     room=next;
     recordResult(next);
     const dragonLandingDelay=render(motion);
+    if(discardFinished||wasWaitingForDiscards){
+      (activeMapTarget('[data-tile]')??$('#turn-status'))?.focus();
+    }
     playMotion(motion,next.game);
     sound.play(motion,dragonLandingDelay);
     syncCardReveal();
@@ -632,9 +639,11 @@ function coach(g){
   const discard=g.phase==='discard'&&g.discard[room.me];
   const [title,detail,target]=discard
     ?['Descarta materiales','Elige qué entregar. Conserva los materiales de tu próxima construcción.','[data-local=discard]']
+    :g.phase==='discard'
+    ?['Esperando descartes',mine?'Cuando terminen, elige dónde mover al Dragón vigía.':'El Dragón vigía se moverá cuando terminen los descartes.',null]
     :!mine&&g.phase.startsWith('setup')
     ?['Prepara tu turno','Busca cruces con materiales distintos. El segundo puesto te dará una unidad de cada región productiva vecina.','[data-inspect]']
-    :!mine||g.phase==='discard'
+    :!mine
     ?['Revisa tu producción','Toca los números del mapa para ver qué regiones producen. Las tiradas de tus rivales también pueden llenar tu almacén.','[data-inspect]']
     :g.phase==='setupPost'
     ?['Funda tu puesto','Mira los números y los materiales de los cruces. Tener varios materiales cerca te da más opciones. Colocar el puesto inicial es gratis.','[name=crossing]']
@@ -656,7 +665,7 @@ function coach(g){
   const previewTarget=preview?'[data-local=placement-confirm]':target;
   return `<section class="turn-guide" aria-label="Guía de partida">
     <div><b>${title}</b><p>${detail}</p></div>
-    <button data-local="guide-focus" data-target="${previewTarget}">Ir a la jugada</button>
+    ${previewTarget?'<button data-local="guide-focus" data-target="'+previewTarget+'">Ir a la jugada</button>':''}
     <button class="quiet" data-local="guide-toggle">Ocultar guía</button>
   </section>`;
 }
@@ -732,13 +741,12 @@ function game(g){
   else if(missing.some(Boolean))buildMessage='Consigue '+bundleText(missing)+(selected==='card'?' para comprar una carta.':' para construir.');
   else if(selected==='card')buildMessage='Confirma la compra desde Construcción.';
   else if(selected)buildMessage=`Elige dónde construir. Coste: ${freeRoute?'gratis':bundleText(cost[selected])}.`;
-  const message=g.winner!==null?`${g.players[g.winner].name} ganó con ${g.players[g.winner].points} de influencia.${g.goals?.length?' Reveló '+g.goals.join(' y ')+'.':''}`:g.phase==='discard'&&g.discard[me]?`Descarta ${g.discard[me]} mercancías.`:!active?`Turno de ${owner.name}`:({
+  const message=g.winner!==null?`${g.players[g.winner].name} ganó con ${g.players[g.winner].points} de influencia.${g.goals?.length?' Reveló '+g.goals.join(' y ')+'.':''}`:g.phase==='discard'?(g.discard[me]?`Descarta ${g.discard[me]} mercancías.`:'Esperando los descartes de las otras colonias.'):!active?`Turno de ${owner.name}`:({
     setupPost:'Selecciona un cruce para fundar tu puesto.',
     setupRoute:'Selecciona un tramo junto a tu puesto.',
     roll:'Tira los dados para iniciar la producción.',
     build:buildMessage,
-    audit:'Selecciona una región para mover al Dragón vigía.',
-    discard:'Esperando los descartes.'
+    audit:'Selecciona una región para mover al Dragón vigía.'
   }[g.phase]);
   const ownedSpecialties=Object.values(g.buildings).flatMap(b=>b.p===me&&b.specialty?[specializations[b.specialty]?.name]:[]);
   const event=seasonAt(g);
@@ -754,7 +762,7 @@ function game(g){
   ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${tideWarning}
   ${coach(g)}
-  <div class="columns"><section class="board-pane"><div class="board-bottom"><span role="status" aria-live="polite">${esc(message)}${receipt?` <strong class="production-receipt">${esc(receipt)}</strong>`:''}</span><div class="actions">${g.lastDice.length?`<div class="dice-tray" role="group" aria-label="Tirada de ${g.lastDice.reduce((a,b)=>a+b,0)}">${g.lastDice.map(die).join('')}</div>`:''}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?`<button data-local="jump-trade">${g.bank?'Ir a la reserva':'Ir al mercado'}</button><button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>`:''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
+  <div class="columns"><section class="board-pane"><div class="board-bottom"><span id="turn-status" tabindex="-1" role="status" aria-live="polite">${esc(message)}${receipt?` <strong class="production-receipt">${esc(receipt)}</strong>`:''}</span><div class="actions">${g.lastDice.length?`<div class="dice-tray" role="group" aria-label="Tirada de ${g.lastDice.reduce((a,b)=>a+b,0)}">${g.lastDice.map(die).join('')}</div>`:''}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?`<button data-local="jump-trade">${g.bank?'Ir a la reserva':'Ir al mercado'}</button><button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>`:''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
     <div class="board-top"><span>${phases[g.phase]}</span><div class="camera-tools"><span id="clock"></span><div class="camera-orbit" hidden>
     <button type="button" data-local="orbit-left" aria-label="Girar el mapa a la izquierda">←</button>
     <button type="button" data-local="orbit-right" aria-label="Girar el mapa a la derecha">→</button>
