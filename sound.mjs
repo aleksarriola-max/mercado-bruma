@@ -3,6 +3,7 @@ export function createSound(){
   let settings={music:false,effects:false};
   try{settings={...settings,...JSON.parse(localStorage.getItem(key))};}catch{}
   let context,musicBus,effectsBus,timer,step=0,nextBeat=0;
+  const scheduledEffects=new Map();
   const tide=[
     [50,57,62,64,65,64,62,57],[48,55,60,62,64,62,60,55],
     [46,53,58,60,62,60,58,53],[45,52,57,60,64,60,57,52]
@@ -16,6 +17,10 @@ export function createSound(){
     level.gain.exponentialRampToValueAtTime(.0001,when+duration);
     oscillator.connect(level);
     level.connect(bus);
+    if(bus===effectsBus){
+      scheduledEffects.set(oscillator,when);
+      oscillator.onended=()=>scheduledEffects.delete(oscillator);
+    }
     oscillator.start(when);
     oscillator.stop(when+duration+.02);
   }
@@ -35,7 +40,15 @@ export function createSound(){
     if(!context)return;
     const now=context.currentTime;
     musicBus.gain.setTargetAtTime(settings.music&&!document.hidden? .16 : 0,now,.035);
-    effectsBus.gain.setTargetAtTime(settings.effects&&!document.hidden? .24 : 0,now,.035);
+    const effectsAudible=settings.effects&&!document.hidden;
+    effectsBus.gain.setTargetAtTime(effectsAudible? .24 : 0,now,.035);
+    if(!effectsAudible){
+      for(const [oscillator,startsAt] of scheduledEffects){
+        if(startsAt<=now)continue;
+        oscillator.stop(now);
+        scheduledEffects.delete(oscillator);
+      }
+    }
     if(settings.music&&!document.hidden){
       if(timer===undefined){schedule();timer=setInterval(schedule,150);}
     }else if(timer!==undefined){
@@ -63,15 +76,28 @@ export function createSound(){
     await unlock();
     if(settings[channel]&&channel==='effects')play({trade:true});
   }
-  function play(change){
+  function play(change,dragonLandingDelay=0){
     if(!change||!settings.effects||document.hidden||context?.state!=='running')return;
     const now=context.currentTime+.015;
+    if(change.auditor){
+      const landing=now+dragonLandingDelay;
+      voice(effectsBus,38,landing,.34,.34,'triangle');
+      voice(effectsBus,50,landing+.06,.21,.15,'sine');
+    }
     const notes=change.victory?[55,60,64,67,72]
       :change.trade?[67,74,79]
       :change.buildings?.length||change.routes?.length?[48,57]
       :change.rolled?[44,50,47]:[];
-    if(change.rolled&&change.cargo?.some(Boolean))voice(effectsBus,76,now+.84,.27,.18,'sine');
     notes.forEach((n,i)=>voice(effectsBus,n,now+i*.075,.24,.28,i===0?'triangle':'sine'));
+    const gathered=change.cargo?.some(Boolean);
+    if(change.rolled&&(change.coins||gathered)){
+      const result=now+(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : .84);
+      if(gathered)voice(effectsBus,76,result,.27,.18,'sine');
+      if(change.coins){
+        voice(effectsBus,81,result,.17,.19,'triangle');
+        voice(effectsBus,86,result+.055,.14,.13,'sine');
+      }
+    }
   }
   return {unlock,toggle,play,settings:()=>({...settings}),mix};
 }
