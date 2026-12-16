@@ -723,6 +723,13 @@ function freightCard(g,p,order,index){
 function dragonDestination(g,region){
   return Number.isInteger(region)&&region!==g.auditor&&g.map.tiles[region]&&g.map.tiles[region].g!==-2;
 }
+function dragonDestinationHelp(g,region){
+  if(!dragonDestination(g,region))return '';
+  const colonies=g.targets[region]?.length??0;
+  if(colonies>1)return 'Al continuar, podrás elegir de qué colonia tomar un material al azar.';
+  if(colonies===1)return 'Al mover al dragón, recibirás un material al azar de la colonia elegible.';
+  return 'El dragón custodiará la región. Aquí no hay colonias de las que tomar materiales.';
+}
 function dragonPicker(g){
   const regions=g.map.tiles.flatMap((tile,index)=>{
     if(!dragonDestination(g,index))return [];
@@ -736,6 +743,7 @@ function dragonPicker(g){
       <option value="">Elige una región</option>${regions.join('')}
     </select></label>
     <button type="submit" class="primary" data-local="dragon-submit" ${!dragonDestination(g,dragonRegion)?'disabled':''}>Mover dragón</button>
+    <p data-dragon-help role="status">${dragonDestinationHelp(g,dragonRegion)}</p>
   </form>`;
 }
 function game(g){
@@ -1023,6 +1031,7 @@ function forgetSeat(seat){
 function updateDragonRegion(select){
   dragonRegion=select.value===''?null:Number(select.value);
   select.form.querySelector('button[type=submit]').disabled=dragonRegion===null;
+  select.form.querySelector('[data-dragon-help]').textContent=dragonDestinationHelp(room.game,dragonRegion);
   syncMapPreviews();
 }
 async function moveDragonTo(t){

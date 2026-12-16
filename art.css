@@ -475,6 +475,8 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 .dragon-destination { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:10px 14px; }
 .dragon-destination label { flex:1 1 180px; min-width:0; }
 .dragon-destination select,.dragon-destination button { min-height:44px; }
+.dragon-destination [data-dragon-help] { flex:0 0 100%; margin:0; }
+.dragon-destination [data-dragon-help]:empty { margin-top:-8px; }
 @media(max-width:480px){ .dragon-destination label { flex-basis:100%; } }
 
 .tile.dragon-region-preview .terrain-rim {

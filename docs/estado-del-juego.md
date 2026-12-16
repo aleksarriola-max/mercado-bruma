@@ -307,3 +307,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Marcar una sola región antes de confirmar, actualizar el indicador al cambiar de región y retirarlo al borrar la selección o completar el movimiento. Exponer la ubicación seleccionada a las tecnologías de asistencia y conservar la marca de custodia.
 - **Evidencia.** En Chromium a 390 px con movimiento reducido, se verificaron el mapa ilustrado y el 3D. La región coincidió con la lista y expuso `aria-current="location"`. Al borrar la selección desapareció la marca. Se confirmó el movimiento hacia una región con dos colonias elegibles y se verificaron la posición guardada y el regreso al comercio. La suite pasó 50 de 50 pruebas y la compilación estática pasó. [Ilustrado](auditoria/destino-marcado-flat.webp) · [3D](auditoria/destino-marcado-3d.webp)
 - **Pendiente.** Verificar el contorno con zoom alto en teléfono físico y comprobar cómo se anuncia la selección en un lector de pantalla.
+
+## Ciclo 40 · Anticipar qué ocurre al mover el Dragón vigía
+
+- **Situación inicial.** La lista identificaba la región elegida. La persona descubría al confirmar si debía elegir una colonia o si el movimiento se resolvía de inmediato.
+- **Criterio.** Explicar antes de confirmar si hay cero, una o varias colonias elegibles. Actualizar el aviso al cambiar o borrar el destino y marcarlo como estado para tecnologías de asistencia.
+- **Evidencia.** En Chromium a 390 px con movimiento reducido se verificaron las tres variantes en el mapa ilustrado. Borrar la selección quitó el aviso. Con dos candidatas apareció la elección de colonia y con cero o una el movimiento se resolvió directamente. La suite pasó 50 de 50 pruebas y la compilación estática pasó. [Captura](auditoria/ayuda-destino-dragon.webp)
+- **Pendiente.** Escuchar el aviso con un lector de pantalla físico durante la selección de destinos.
