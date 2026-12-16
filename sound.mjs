@@ -63,15 +63,28 @@ export function createSound(){
     await unlock();
     if(settings[channel]&&channel==='effects')play({trade:true});
   }
-  function play(change){
+  function play(change,dragonLandingDelay=0){
     if(!change||!settings.effects||document.hidden||context?.state!=='running')return;
     const now=context.currentTime+.015;
+    if(change.auditor){
+      const landing=now+dragonLandingDelay;
+      voice(effectsBus,38,landing,.34,.34,'triangle');
+      voice(effectsBus,50,landing+.06,.21,.15,'sine');
+    }
     const notes=change.victory?[55,60,64,67,72]
       :change.trade?[67,74,79]
       :change.buildings?.length||change.routes?.length?[48,57]
       :change.rolled?[44,50,47]:[];
-    if(change.rolled&&change.cargo?.some(Boolean))voice(effectsBus,76,now+.84,.27,.18,'sine');
     notes.forEach((n,i)=>voice(effectsBus,n,now+i*.075,.24,.28,i===0?'triangle':'sine'));
+    const gathered=change.cargo?.some(Boolean);
+    if(change.rolled&&(change.coins||gathered)){
+      const result=now+(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : .84);
+      if(gathered)voice(effectsBus,76,result,.27,.18,'sine');
+      if(change.coins){
+        voice(effectsBus,81,result,.17,.19,'triangle');
+        voice(effectsBus,86,result+.055,.14,.13,'sine');
+      }
+    }
   }
   return {unlock,toggle,play,settings:()=>({...settings}),mix};
 }
