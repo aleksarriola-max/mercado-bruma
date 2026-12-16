@@ -471,3 +471,8 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
   min-width: 19px; height: 19px; padding: 0 2px; border: 1px solid #ffe9a2; border-radius: 50%;
   background: #17343e; color: #ffe9a2; font-size: 10px; font-weight: 800;
 }
+
+.dragon-destination { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:10px 14px; }
+.dragon-destination label { flex:1 1 180px; min-width:0; }
+.dragon-destination select,.dragon-destination button { min-height:44px; }
+@media(max-width:480px){ .dragon-destination label { flex-basis:100%; } }

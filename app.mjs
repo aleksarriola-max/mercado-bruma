@@ -40,7 +40,7 @@ function setGuide(enabled){
 }
 let rollReceipt;
 let room,selected='',card='',pending=false,polling=false,connectionLost=false,toastTimer;
-let camera=0,preview=null;
+let camera=0,preview=null,dragonRegion=null;
 const purchaseStorage='mercado-pending-purchase';
 let pendingPurchase;
 if(!localMode){
@@ -96,7 +96,7 @@ function islandMarkers(host,g){
   const affordable=setup||type==='route'&&g.free||cost[type]?.every((n,i)=>hand[i]>=n);
   g.map.tiles.forEach((tile,i)=>{
     const blocked=i===g.auditor;
-    const audit=canAudit&&!blocked&&tile.g!==-2;
+    const audit=canAudit&&dragonDestination(g,i);
     const attributes={region:i,gather:tile.g>=0&&tile.vs.some(v=>g.buildings[v]?.p===room.me)?tile.g:''};
     Object.assign(attributes,audit?{tile:i}:{inspect:''});
     const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
@@ -203,10 +203,13 @@ function receive(next){
       (dragonMoved||incoming?.id!==previous?.id||incoming?.phase!==previous?.phase||
         incoming?.turn!==previous?.turn||incoming?.active!==next.me);
     if(discardFinished||dragonChoiceExpired)dialog.close();
-    if(dragonMoved&&card==='audit')card='';
+    if(dragonMoved){
+      dragonRegion=null;
+      if(card==='audit')card='';
+    }
     if(previous?.phase!==incoming?.phase||previous?.turn!==incoming?.turn||
       previous?.step!==incoming?.step||previous?.active!==incoming?.active){
-      selected='';card='';preview=null;
+      selected='';card='';preview=null;dragonRegion=null;
     }
     const motion=changes(room?.game,next.game);
     if(motion?.rolled&&next.seq===room.seq+1&&next.game.rollSerial===room.game.rollSerial+1){
@@ -226,7 +229,7 @@ function receive(next){
     recordResult(next);
     const dragonLandingDelay=render(motion);
     if(discardFinished||wasWaitingForDiscards){
-      (activeMapTarget('[data-tile]')??$('#turn-status'))?.focus();
+      (app.querySelector('[name=dragon-region]')??$('#turn-status'))?.focus();
     }
     if(dragonChoiceExpired){
       (app.querySelector('[data-local=jump-trade]')??$('#turn-status'))?.focus();
@@ -493,7 +496,7 @@ function map(g){
   const tiles=g.map.tiles.map((t,i)=>{
     const j=t.g<0?5:t.g;
     const blocked=i===g.auditor;
-    const trigger=targets&&!blocked&&t.g!==-2;
+    const trigger=targets&&dragonDestination(g,i);
     const label=(t.g===-2?t.island+' · sin explorar':goods[t.g]??'Tierras yermas')+(t.n?' · '+t.n:'')
       +(freightRoute?.origin===i?' · Origen del contrato':'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
     const column=j%3,row=Math.floor(j/3);
@@ -666,7 +669,7 @@ function coach(g){
     :g.phase==='roll'
     ?['Tira los dados','Mira qué regiones coinciden con el resultado y revisa qué llegó al almacén.','[data-act=roll]']
     :g.phase==='audit'||card==='audit'
-    ?['Mueve al Dragón vigía','Elige una región para bloquear su producción. Si un rival tiene un puesto vecino, puedes quitarle un material.','[data-tile]']
+    ?['Mueve al Dragón vigía','Elige una región en el mapa o en la lista para bloquear su producción.','[name=dragon-region]']
     :g.free&&g.moves.route.length
     ?['Tienes rutas gratuitas',`Te quedan ${g.free}. Construye antes de ceder el turno.`,'[data-pick=route]']
     :!selected&&g.shipments.some(Boolean)
@@ -717,6 +720,24 @@ function freightCard(g,p,order,index){
   </article>`;
 }
 
+function dragonDestination(g,region){
+  return Number.isInteger(region)&&region!==g.auditor&&g.map.tiles[region]&&g.map.tiles[region].g!==-2;
+}
+function dragonPicker(g){
+  const regions=g.map.tiles.flatMap((tile,index)=>{
+    if(!dragonDestination(g,index))return [];
+    const name=goods[tile.g]??'Tierras yermas';
+    const label=tile.n?`${name} con ${tile.n}`:name;
+    return [`<option value="${index}" ${dragonRegion===index?'selected':''}>Región ${index+1} · ${label}</option>`];
+  });
+  if(!regions.length)return '';
+  return `<form id="dragon-destination" class="dragon-destination">
+    <label>Destino del Dragón vigía<select name="dragon-region" required>
+      <option value="">Elige una región</option>${regions.join('')}
+    </select></label>
+    <button type="submit" class="primary" data-local="dragon-submit" ${!dragonDestination(g,dragonRegion)?'disabled':''}>Mover dragón</button>
+  </form>`;
+}
 function game(g){
   const receipt=rollReceipt?.id===g.id&&rollReceipt?.seat===room.me&&rollReceipt?.turn===g.turn&&rollReceipt?.serial===g.rollSerial
     ?rollReceipt.text:'';
@@ -791,6 +812,7 @@ function game(g){
     </div><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa">${['Oeste','Este','Vista aérea'][camera]}</button>
     ${sceneUnavailable?'':'<button type="button" data-local="map-style">Mapa 3D</button>'}</div></div>
     ${guardLocation?`<p class="dragon-guard-status"><b aria-hidden="true">×</b> Producción bloqueada · ${esc(guardLocation)}</p>`:''}
+    ${active&&(g.phase==='audit'||card==='audit')?dragonPicker(g):''}
     <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${crossingPicker}${routePicker}${confirmation}${inventory}</section>
   <aside class="side">${g.bank?reserve(g,build):`<section class="panel market" id="trade-panel" tabindex="-1" aria-label="Mercado"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} M por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}
   <section class="panel hand" tabindex="-1" aria-label="Construcción"><h2 class="construction-header">Construcción</h2>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
@@ -810,7 +832,7 @@ function render(change){
   showConnection(connectionLost);
   const focused=document.activeElement;
   const control=app.contains(focused)&&focused?.closest('.board-pane,.turn-guide')?focused.dataset:null;
-  const focusedPicker=control&&focused.matches('select[name=crossing],select[name=route-choice],select[name=specialty]')?focused.name:null;
+  const focusedPicker=control&&focused.matches('select[name=crossing],select[name=route-choice],select[name=specialty],select[name=dragon-region]')?focused.name:null;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
   const dragonLandingDelay=drawIsland(change);
@@ -889,6 +911,7 @@ async function playDevelopmentCard(entry){
   }
   if(kind==='audit'){
     dialog.close();selected='';preview=null;card='audit';render();
+    app.querySelector('[name=dragon-region]')?.focus();
     return;
   }
   const two=kind==='windfall',stock=two?g.bank:null;
@@ -940,6 +963,10 @@ document.addEventListener('input',event=>{
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
+  if(form?.id==='dragon-destination'){
+    dragonRegion=event.target.value===''?null:Number(event.target.value);
+    form.querySelector('button[type=submit]').disabled=dragonRegion===null;
+  }
   if(form?.id==='barter-form')updateBarterForm(form);
   if(form?.id==='card-form')updateCardForm(form);
   if(form?.id==='discard-form'){
@@ -996,6 +1023,25 @@ function forgetSeat(seat){
   if(known?.token===seat.token)localStorage.removeItem(seatKey(seat.code));
   if(localStorage.getItem(recentRoomKey)===seat.code&&!savedSeat(seat.code))localStorage.removeItem(recentRoomKey);
 }
+async function moveDragonTo(t){
+  const g=room?.game;
+  if(!g||g.active!==room.me||g.winner!==null||(g.phase!=='audit'&&card!=='audit')||!dragonDestination(g,t))return;
+  const target=g.targets[t];
+  const choose=async victim=>{
+    if(await action(card==='audit'?{type:'play',kind:'audit',t,victim}:{type:'move',t,victim})){
+      card='';
+      render();
+      dialog.close();
+      (app.querySelector('[data-local=jump-trade]')??$('#turn-status'))?.focus();
+    }
+  };
+  if(target.length<2)return choose(target[0]);
+  const options=target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' ');
+  modal('Elige una colonia',`<p>El Dragón vigía custodiará esta región. Recibirás un material al azar de la colonia que elijas.</p><div class="dragon-choices" data-dragon-choice>${options}</div>`);
+  const choices=dialog.querySelectorAll('[data-victim]');
+  choices.forEach(button=>button.onclick=()=>choose(Number(button.dataset.victim)));
+  choices[0].focus();
+}
 document.addEventListener('submit',async e=>{
   e.preventDefault();
   if(pending)return;
@@ -1011,6 +1057,11 @@ document.addEventListener('submit',async e=>{
       return;
     }
     return startMatch(mode,body);
+  }
+  if(f.id==='dragon-destination'){
+    const region=d.get('dragon-region');
+    if(region)return moveDragonTo(Number(region));
+    return;
   }
   let a;
   if(f.id==='offer-form')a={type:'offer',to:Number(d.get('target')),give:getBundle(d,'give'),get:getBundle(d,'get'),counter:d.get('counter')??undefined};
@@ -1081,7 +1132,7 @@ document.addEventListener('click',async e=>{
     if(pending)return;
     localStorage.removeItem(storage);
     rememberPurchase();
-    session=null;room=null;selected='';card='';preview=null;showConnection(false);render();return;
+    session=null;room=null;selected='';card='';preview=null;dragonRegion=null;showConnection(false);render();return;
   }
   if(d.local==='map-style'){
     wants3D=!wants3D;
@@ -1155,23 +1206,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(d.inspect!==undefined){describeMap(el);return;}
-  if(d.tile!==undefined){
-    const t=Number(d.tile),target=g.targets[t];
-    const choose=async victim=>{
-      if(await action(card==='audit'?{type:'play',kind:'audit',t,victim}:{type:'move',t,victim})){
-        card='';
-        render();
-        dialog.close();
-        (app.querySelector('[data-local=jump-trade]')??$('#turn-status'))?.focus();
-      }
-    };
-    if(target.length<2)return choose(target[0]);
-    const options=target.map(i=>`<button data-victim="${i}">${esc(g.players[i].name)}</button>`).join(' ');
-    modal('Elige una colonia',`<p>El Dragón vigía custodiará esta región. Recibirás un material al azar de la colonia que elijas.</p><div class="dragon-choices" data-dragon-choice>${options}</div>`);
-    const choices=dialog.querySelectorAll('[data-victim]');
-    choices.forEach(button=>button.onclick=()=>choose(Number(button.dataset.victim)));
-    choices[0].focus();
-  }
+  if(d.tile!==undefined)return moveDragonTo(Number(d.tile));
   if(d.local==='confirm-card')return action({type:'card'});
   if(d.local==='recipe-buy'){
     const plan=recipeQuote(g,room.me,selected);

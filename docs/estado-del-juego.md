@@ -293,3 +293,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Mantener la captura ante el redibujado de una misma partida. Mostrar la jugada al recibirla y cancelar el gesto al salir del mapa 3D.
 - **Evidencia.** En una sala privada abierta en Chromium táctil emulado a 390 px, se envió una compra por HTTP desde el mismo asiento durante un acercamiento. Antes, el ancho proyectado se detenía en 93,42 %. Después, el almacén reflejó la compra y el gesto continuó hasta 105,41 %. Una prueba automatizada reemplaza la escena durante el gesto y verifica la cancelación al salir. También pasaron el giro con un dedo, «Inicio» y el desplazamiento vertical en navegador. [Captura](auditoria/gesto-durante-jugada.webp)
 - **Pendiente.** Comprobar la transición física en un teléfono mientras otro jugador local termina su turno.
+
+## Ciclo 38 · Elegir el destino del Dragón vigía desde una lista
+
+- **Situación inicial.** Para mover al Dragón vigía había que encontrar y activar un marcador en el tablero. En un mapa pequeño o ampliado, el recorrido dependía del encuadre.
+- **Criterio.** Ofrecer una lista de regiones válidas con nombre y número de producción. La selección se confirma por separado y sigue las mismas reglas sobre colonias elegibles que el mapa.
+- **Evidencia.** En Chromium a 390 px, tras un siete, el foco pasó desde el descarte a la lista. Se escogió el destino con teclado, se movió al dragón y se volvió al comercio. Se verificaron un destino sin víctimas y otro con dos colonias elegibles. Escape devolvió el foco al botón sin mover al dragón. Se verificó además que la carta abre la misma lista y se gasta una sola vez tras confirmar. La región custodiada queda fuera de la lista. [Captura](auditoria/destinos-dragon.webp)
+- **Pendiente.** Probar la selección nativa de regiones en móviles físicos y con lectores de pantalla.
