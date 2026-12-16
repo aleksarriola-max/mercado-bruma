@@ -1,4 +1,4 @@
-import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,matchFormats,objectives,playerColor,prestigeCard,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations} from './engine.mjs?v=ritmo';
+import {actionCards,avatars,bankRate,botLevels,botProfiles,cardAvailability,cost,goods,matchFormats,objectives,playerColor,prestigeCard,quote,recipeQuote,seasonAt,seasons,seatPalette,shipmentReward,specializations} from './engine.mjs?v=ritmo';
 import {localRequest} from './local.mjs?v=ritmo';
 import {changes,playMotion} from './motion.mjs?v=ritmo';
 import {createSound} from './sound.mjs?v=ritmo';
@@ -744,7 +744,7 @@ function game(g){
     <select id="placement-specialty" name="specialty" aria-describedby="specialty-benefit"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}" ${preview.specialty===key?'selected':''}>${entry.name}</option>`).join('')}</select>
     <small id="specialty-benefit">${specialty?.benefit??'La especialización se mantiene toda la partida.'}</small></div>`:'';
   const openingCoverage=canPreview&&g.phase==='setupPost'?startingPostCoverage(g,me,preview.at):'';
-  const portPreview=canPreview&&g.bank&&preview.type==='post'?previewBankRates(g,me,preview.at):'';
+  const portPreview=canPreview&&preview.type==='post'?previewPort(g,me,preview.at):'';
   const placementDescription=[openingCoverage?'opening-coverage':'',portPreview?'placement-port':''].filter(Boolean).join(' ');
   const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
     ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}
@@ -1228,12 +1228,15 @@ document.addEventListener('keydown',e=>{
     e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
 });
-function previewBankRates(game,player,at){
+function previewPort(game,player,at){
   if(!game.map.ports.some(({e})=>{
     const edge=game.map.edges[e];
     return edge.a===at||edge.b===at;
   }))return '';
   const withPost={...game,buildings:{...game.buildings,[at]:{p:player,level:1}}};
+  return game.bank?previewBankRates(game,withPost,player):previewMarketPrices(game,withPost,player);
+}
+function previewBankRates(game,withPost,player){
   const improvements=new Map();
   goods.forEach((name,i)=>{
     const rate=bankRate(withPost,player,i);
@@ -1246,6 +1249,23 @@ function previewBankRates(game,player,at){
   const terms=[...improvements].map(([rate,names])=>
     `${rate}:1 al entregar ${names.length===goods.length?'cualquier material':list.format(names)}`);
   return 'Canje con este puerto · '+terms.join(' · ')+'.';
+}
+function previewMarketPrices(game,withPost,player){
+  const changes=new Map();
+  goods.forEach((name,i)=>{
+    const buy=quote(withPost,player,i,true);
+    const sell=quote(withPost,player,i,false);
+    const current=game.quotes[i];
+    if(buy===current.buy&&sell===current.sell)return;
+    const terms=`comprar a ${buy} M y vender a ${sell} M`;
+    if(!changes.has(terms))changes.set(terms,[]);
+    changes.get(terms).push(name);
+  });
+  if(!changes.size)return 'Puerto del cruce. Tus precios actuales ya son iguales o mejores.';
+  const list=new Intl.ListFormat('es');
+  const prices=[...changes].map(([terms,names])=>
+    `${names.length===goods.length?'Todos los materiales':list.format(names)} · ${terms}`);
+  return 'Precios estimados con este puerto<br>'+prices.join('<br>');
 }
 function startingPostCoverage(g,player,at){
   const posts=Object.keys(g.buildings).filter(vertex=>g.buildings[vertex].p===player);

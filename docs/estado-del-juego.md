@@ -237,3 +237,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Calcular en la revisión las tasas que cambiarían al construir, usando la misma regla que aplica la reserva. Identificar también un puerto que no mejore las tasas actuales. Asociar la información al botón Confirmar.
 - **Evidencia.** Chromium a 390 px. Antes, los puestos de puerto general y especializado carecían de una tasa en la revisión. Después, se verificó el 3:1 general, el 2:1 especializado al entregar su material, otro puerto general sin mejora y un cruce interior. Se comprobaron la descripción accesible del botón y las tasas efectivas después de confirmar. [Captura](auditoria/tasa-previa-puerto.webp)
 - **Pendiente.** Observar si quienes empiezan a jugar entienden qué material deben entregar en un puerto especializado.
+
+## Ciclo 30 · Comparar la cotización de un puerto antes de construir
+
+- **Situación inicial.** En Mercado, revisar un cruce costero mostraba su producción, pero no cuánto cambiarían los precios de compra y venta al construir el puesto.
+- **Criterio.** Mostrar los precios estimados para los materiales afectados, calculados con la cotización actual y la regla real del mercado. Avisar si los precios actuales ya son iguales o mejores. Incluir la información al enfocar Confirmar.
+- **Evidencia.** Chromium a 390 px con precios base de 3 M. Un puesto en puerto general anticipó compra a 2 M y venta a 4 M para todos los materiales. Con un puerto general propio, un puesto en puerto especializado anticipó compra a 1 M y venta a 5 M para ese material. Se verificaron esos precios después de construir, otro puerto general sin mejora y un cruce interior. [Captura](auditoria/cotizacion-previa-puerto.webp)
+- **Pendiente.** Verificar la lectura con un jugador nuevo cuando solo cambia uno de los dos precios por haber alcanzado un límite de cotización.
