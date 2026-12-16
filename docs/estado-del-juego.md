@@ -286,3 +286,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Conservar el tablero interactivo ante un cambio exclusivo de presencia. Actualizar la partida al recibir una jugada y mostrar nuevas incorporaciones en la sala de espera.
 - **Evidencia.** En Chromium con pantalla táctil emulada a 390 px, se inició un acercamiento mientras otro asiento estaba desconectado. Se reactivó su presencia por HTTP sin cambiar la secuencia de jugadas. Antes, el mapa se reemplazaba y el ancho proyectado se detenía en 93,42 %. Después, el mismo gesto continuó hasta 105,41 %. Una compra posterior actualizó el almacén y se verificó la llegada de un nuevo asiento en la sala de espera. [Captura](auditoria/gesto-presencia.webp)
 - **Pendiente.** Comprobar entre dos dispositivos físicos qué ocurre si llega una jugada durante el gesto.
+
+## Ciclo 37 · Mantener el gesto al recibir una jugada
+
+- **Situación inicial.** La llegada de una compra redibujaba la mesa y quitaba al tablero la captura de los dedos. Se veía el almacén actualizado, pero el acercamiento se detenía mientras el jugador seguía moviendo los dedos.
+- **Criterio.** Mantener la captura ante el redibujado de una misma partida. Mostrar la jugada al recibirla y cancelar el gesto al salir del mapa 3D.
+- **Evidencia.** En una sala privada abierta en Chromium táctil emulado a 390 px, se envió una compra por HTTP desde el mismo asiento durante un acercamiento. Antes, el ancho proyectado se detenía en 93,42 %. Después, el almacén reflejó la compra y el gesto continuó hasta 105,41 %. Una prueba automatizada reemplaza la escena durante el gesto y verifica la cancelación al salir. También pasaron el giro con un dedo, «Inicio» y el desplazamiento vertical en navegador. [Captura](auditoria/gesto-durante-jugada.webp)
+- **Pendiente.** Comprobar la transición física en un teléfono mientras otro jugador local termina su turno.

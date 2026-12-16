@@ -65,7 +65,7 @@ try{
 function loadIsland(){
   if(!sceneLoading){
     sceneLoading=Promise.all([import('./vendor/three.module.min.js'),import('./board3d.mjs?v=ritmo')])
-      .then(([THREE,{createBoard3D}])=>createBoard3D(THREE,{onLoss:fallbackIsland,seatColor:playerColor}));
+      .then(([THREE,{createBoard3D}])=>createBoard3D(THREE,{onLoss:fallbackIsland,pointerHost:app,seatColor:playerColor}));
   }
   return sceneLoading;
 }

@@ -29,7 +29,10 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
     Object.defineProperty(globalThis,key,{value,configurable:true});
     t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
   }
-  board=createBoard3D({...three,WebGLRenderer:Renderer},{onLoss:()=>{}});
+  const listeners=new Map();
+  const pointerHost={setPointerCapture(){},hasPointerCapture(){return false;},
+    addEventListener(type,handler){listeners.set(type,handler);}};
+  board=createBoard3D({...three,WebGLRenderer:Renderer},{onLoss:()=>{},pointerHost});
   for(let seed=1;seed<=12;seed++){
     const game=makeGame(seed);
     const layout=boardLayout(game.map);
@@ -95,9 +98,7 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
   board.mount(stage,game,markers,null,null);
   assert.ok(rendered.camera.position.distanceTo(reset)<.001,'Salir del mapa 3D cancela el acercamiento');
 
-  const listeners=new Map();
-  board.mount({...stage,setPointerCapture(){},addEventListener(type,handler){listeners.set(type,handler);}},
-    game,markers,null,null);
+  board.mount({...stage,contains:()=>true},game,markers,null,null);
   const pointer=(type,pointerId,clientX,clientY)=>listeners.get(type)({
     pointerId,clientX,clientY,pointerType:'touch',button:0,target:{closest:()=>null}
   });
@@ -105,6 +106,7 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
   const direction=reset.clone().sub(orbitCenter).normalize();
   pointer('pointerdown',1,120,100);
   pointer('pointerdown',2,220,100);
+  board.mount({...stage,contains:()=>true},game,markers,null,{rolled:false});
   pointer('pointermove',2,244,100);
   const pinched=rendered.camera.position.clone();
   assert.ok(pinched.distanceTo(orbitCenter)<reset.distanceTo(orbitCenter));
@@ -115,5 +117,9 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
   pointer('pointermove',1,149,100);
   assert.ok(direction.distanceTo(rendered.camera.position.clone().sub(orbitCenter).normalize())>.01);
   board.controls.reset();
+  assert.ok(rendered.camera.position.distanceTo(reset)<.001);
+  board.detach();
+  board.mount({...stage,contains:()=>true},game,markers,null,null);
+  pointer('pointermove',1,172,100);
   assert.ok(rendered.camera.position.distanceTo(reset)<.001);
 });

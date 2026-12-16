@@ -67,7 +67,7 @@ function waterMaterial(T){
   });
 }
 
-export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
+export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[i]}){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
   renderer.domElement.className='island-canvas';
   renderer.domElement.setAttribute('aria-hidden','true');
@@ -476,6 +476,43 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
       repaint(performance.now());
     }
   };
+  // Capture on the stable app element so a refreshed stage keeps the active gesture.
+  const pointers=new Map();
+  let touchGesture=false,gameId;
+  const gestureListeners=new AbortController();
+  const listenerOptions={signal:gestureListeners.signal};
+  const pinchDistance=()=>{
+    const [first,second]=pointers.values();
+    return Math.hypot(first.x-second.x,first.y-second.y);
+  };
+  pointerHost.addEventListener('pointerdown',event=>{
+    if(!stage?.contains(event.target)||event.button!==0||event.target.closest('button')||pointers.size>=2)return;
+    const isTouch=event.pointerType==='touch';
+    if(pointers.size&&(!isTouch||!touchGesture))return;
+    touchGesture=isTouch;
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    pointerHost.setPointerCapture(event.pointerId);
+  },listenerOptions);
+  pointerHost.addEventListener('pointermove',event=>{
+    const point=pointers.get(event.pointerId);
+    if(!point)return;
+    const dx=event.clientX-point.x,dy=event.clientY-point.y;
+    const distance=pointers.size===2?pinchDistance():0;
+    point.x=event.clientX;
+    point.y=event.clientY;
+    if(pointers.size===1)controls.move(dx,dy);
+    else if(distance>0)controls.scale(zoom*(pinchDistance()/distance-1));
+  },listenerOptions);
+  const stopTracking=event=>pointers.delete(event.pointerId);
+  pointerHost.addEventListener('pointerup',stopTracking,listenerOptions);
+  pointerHost.addEventListener('pointercancel',stopTracking,listenerOptions);
+  pointerHost.addEventListener('lostpointercapture',stopTracking,listenerOptions);
+  function clearPointers(){
+    for(const id of pointers.keys()){
+      if(pointerHost.hasPointerCapture(id))pointerHost.releasePointerCapture(id);
+    }
+    pointers.clear();
+  }
   function onMotionChange(){
     if(!stage)return;
     if(motion.matches){
@@ -495,10 +532,13 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
     stage=null;
   }
   function detach(){
+    clearPointers();
     releaseStage();
     productionFocus=null;
   }
   function mount(host,game,markers,preview,change){
+    if(gameId!==game.id)clearPointers();
+    gameId=game.id;
     releaseStage();
     stage=host;
     if(productionFocus&&(motion.matches||preview||change?.rolled||change?.victory||
@@ -561,39 +601,12 @@ export function createBoard3D(T,{onLoss,seatColor=(_,i)=>seatColors[i]}){
         points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
       if(clustered)productionFocus={start:performance.now()+680,gameId:game.id,phase:game.phase,roll:game.rollSerial};
     }
-    const pointers=new Map();
-    let touchGesture=false;
-    const pinchDistance=()=>{
-      const [first,second]=pointers.values();
-      return Math.hypot(first.x-second.x,first.y-second.y);
-    };
-    host.addEventListener('pointerdown',event=>{
-      if(event.button!==0||event.target.closest('button')||pointers.size>=2)return;
-      const isTouch=event.pointerType==='touch';
-      if(pointers.size&&(!isTouch||!touchGesture))return;
-      touchGesture=isTouch;
-      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-      host.setPointerCapture(event.pointerId);
-    });
-    host.addEventListener('pointermove',event=>{
-      const point=pointers.get(event.pointerId);
-      if(!point)return;
-      const dx=event.clientX-point.x,dy=event.clientY-point.y;
-      const distance=pointers.size===2?pinchDistance():0;
-      point.x=event.clientX;
-      point.y=event.clientY;
-      if(pointers.size===1)controls.move(dx,dy);
-      else if(distance>0)controls.scale(zoom*(pinchDistance()/distance-1));
-    });
-    const stopTracking=event=>pointers.delete(event.pointerId);
-    host.addEventListener('pointerup',stopTracking);
-    host.addEventListener('pointercancel',stopTracking);
-    host.addEventListener('lostpointercapture',stopTracking);
     if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
     return dragonLandingDelay;
   }
   return {mount,controls,detach,dispose(){
     detach();
+    gestureListeners.abort();
     motion.removeEventListener('change',onMotionChange);
     observer.disconnect();
     disposeGroup(world);
