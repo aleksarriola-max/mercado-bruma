@@ -28,8 +28,7 @@ function gameView(s,p){
   return game;
 }
 
-export function roomView(r,p){
-  const now=Date.now();
+export function roomView(r,p,now=Date.now()){
   const summary={code:r.code,me:p,size:r.size,rules:r.rules,seq:r.seq,deadline:r.deadline,
     seats:r.seats.map(({name,bot,last,color,avatar})=>({
       name,bot,color:Object.hasOwn(seatPalette,color)?color:undefined,

@@ -16,7 +16,7 @@ export const objectives = [
   ['Nueva frontera','Mantén cuatro edificios en el mapa.']
 ];
 export const actionCards={
-  audit:{name:'Auditoría',effect:'Mueve al Auditor. Si hay rivales elegibles junto a la región, elige a uno y toma al azar un material de su mano.'},
+  audit:{name:'Auditoría',effect:'Mueve al Dragón vigía. Si hay rivales elegibles junto a la región, elige a uno y toma al azar un material de su mano.'},
   corner:{name:'Acaparamiento',effect:'Elige un material. Cada rival te entrega todas las unidades que tenga de ese material.'},
   windfall:{name:'Bonanza',effect:'Toma dos unidades de tu elección. Pueden ser iguales si hay existencias.'},
   roads:{name:'Infraestructura',effect:'Construye hasta dos tramos gratuitos en ubicaciones válidas durante este turno.'}
@@ -258,10 +258,12 @@ export function exportPort(s,p,contract){
     return port.g===-1||port.g===contract.g;
   });
 }
-export function shipmentReward(s,p,contract){
-  const specialized=s.map.ports.some(port=>ends(s,port.e).some(v=>
+export function hasHarborBonus(s,p){
+  return s.map.ports.some(port=>ends(s,port.e).some(v=>
     s.buildings[v]?.p===p&&s.buildings[v].specialty==='harbor'));
-  return (contract.reward??2)+Number(specialized)+Number(seasonAt(s)==='festival');
+}
+export function shipmentReward(s,p,contract){
+  return (contract.reward??2)+Number(hasHarborBonus(s,p))+Number(seasonAt(s)==='festival');
 }
 export function canShip(s,p,id){
   const contract=s.freight[id];
@@ -350,7 +352,7 @@ export function cardAvailability(s,p,card){
   if(s.winner!==null)return 'La partida terminó.';
   if(card.turn>=s.turn)return 'Podrás jugarla en tu próximo turno.';
   if(s.active!==p)return 'Es el turno de otra colonia.';
-  if(s.phase!=='build')return 'Resuelve la tirada y al Auditor antes de jugarla.';
+  if(s.phase!=='build')return 'Resuelve la tirada y al Dragón vigía antes de jugarla.';
   if(s.used)return 'Ya jugaste una carta de acción en este turno.';
   if(card.kind==='roads'&&!legal(s,p,'route').length)return 'Necesitas al menos un tramo disponible.';
   if(card.kind==='windfall'&&s.bank&&s.bank.reduce((sum,n)=>sum+n,0)<2)return 'La reserva debe tener al menos dos unidades.';
@@ -440,15 +442,17 @@ function roll(s,p,rng){
   const season=seasonAt(s);
   for(const [id,t] of s.map.tiles.entries()){
     if(t.n!==n||id===s.auditor)continue;
-    producing.push(id);
+    let occupied=false;
     for(const v of t.vs){
       const b=s.buildings[v];
       if(b){
+        occupied=true;
         const bonus=b.specialty==='agriculture'&&[1,2].includes(t.g)||b.specialty==='industry'&&[3,4].includes(t.g);
         const yieldBonus=season==='harvest'&&t.g===1||season==='rain'&&t.g===0;
         demand[b.p][t.g]+=b.level+Number(bonus)+Number(yieldBonus);
       }
     }
+    if(occupied)producing.push(id);
   }
   const cleared=goods.map((_,g)=>{
     const amounts=demand.map(row=>row[g]);
@@ -485,7 +489,7 @@ function audit(s,p,a,rng){
     const g=pool[Math.floor(rng()*pool.length)];
     hand[g]--;s.players[p].hand[g]++;
   }
-  note(s,`${s.players[p].name} movió al Auditor.`);
+  note(s,`${s.players[p].name} movió al Dragón vigía.`);
   s.phase='build';
 }
 function objective(s,p,c){
@@ -498,7 +502,7 @@ function objective(s,p,c){
     owned(s,p).length>=4
   ][Number(c.kind.slice('objective'.length))];
 }
-export function apply(previous,p,a,rng){
+export function apply(previous,p,a,rng,now=Date.now()){
   const s=structuredClone(previous), player=s.players[p];
   check(player&&s.winner===null,'La partida terminó.');
   const hand=player.hand;
@@ -508,7 +512,7 @@ export function apply(previous,p,a,rng){
     s.discard[p]=0;
     if(!s.discard.some(Boolean))s.phase='audit';
   } else if(a.type==='accept'||a.type==='decline'||a.type==='cancel'){
-    const offer=s.offers.find(o=>o.id===a.id&&(a.type==='cancel'?o.from===p:o.to===p)&&o.until>Date.now());
+    const offer=s.offers.find(o=>o.id===a.id&&(a.type==='cancel'?o.from===p:o.to===p)&&o.until>now);
     check(s.phase==='build'&&offer,'La oferta ya no está disponible.');
     if(a.type==='accept'){
       const from=s.players[offer.from];
@@ -523,11 +527,11 @@ export function apply(previous,p,a,rng){
     check(s.phase==='build'&&s.players[a.to]&&a.to!==p&&(p===s.active||a.to===s.active),'Negocia con quien tiene el turno.');
     check(validBundle(a.give)&&validBundle(a.get)&&a.give.every((v,i)=>!v||!a.get[i])&&canPay(hand,a.give)&&(!s.bank||(!a.give[5]&&!a.get[5])),'Revisa las dos partes del intercambio.');
     if(a.counter!==undefined){
-      check(s.offers.some(o=>o.id===a.counter&&o.to===p&&o.from===a.to&&o.until>Date.now()),'La oferta original ya no está disponible.');
+      check(s.offers.some(o=>o.id===a.counter&&o.to===p&&o.from===a.to&&o.until>now),'La oferta original ya no está disponible.');
     }
-    s.offers=s.offers.filter(o=>o.until>Date.now()&&o.id!==a.counter&&!(o.from===p&&o.to===a.to));
+    s.offers=s.offers.filter(o=>o.until>now&&o.id!==a.counter&&!(o.from===p&&o.to===a.to));
     if(player.bot)player.lastOfferRound=s.round;
-    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:Date.now()+(player.bot?15000:45000)});
+    s.offers.push({id:a.id,from:p,to:a.to,give:a.give,get:a.get,until:now+(player.bot?15000:45000)});
   } else {
     check(p===s.active,'Es el turno de otra colonia.');
     if(a.type==='bot-barter'){
@@ -579,7 +583,7 @@ export function apply(previous,p,a,rng){
     } else if(a.type==='roll'){
       check(s.phase==='roll','Ahora no puedes tirar.');roll(s,p,rng);
     } else if(a.type==='move'){
-      check(s.phase==='audit','El Auditor no se mueve ahora.');audit(s,p,a,rng);
+      check(s.phase==='audit','El Dragón vigía no se mueve ahora.');audit(s,p,a,rng);
     } else {
       check(s.phase==='build','Completa la fase actual.');
       if(a.type==='buy'||a.type==='sell'){
@@ -747,7 +751,7 @@ function pairedClassicTrade(s,p,goals){
   }
   return null;
 }
-export function automatic(s,p,decision=0){
+export function automatic(s,p,decision=0,now=Date.now()){
   const player=s.players[p];
   const {hand}=player;
   const profile=botProfiles[player.role];
@@ -805,10 +809,11 @@ export function automatic(s,p,decision=0){
   if(s.phase==='setupRoute')return {type:'route',at:best(legal(s,p,'route'),rankRoute)};
   if(s.phase==='roll')return {type:'roll'};
   if(s.phase==='audit')return {type:'move',...auditChoice()};
-  if(decision>=(profile&&level==='easy'?6:13))return {type:'end'};
+  const decisionLimit=profile&&level==='easy'?6:13;
+  if(decision>=decisionLimit)return {type:'end'};
   const shipment=s.freight.findIndex((_,i)=>canShip(s,p,i));
   if(shipment>=0)return {type:'ship',at:shipment};
-  const response=botOfferResponse(s,i=>i===p);
+  const response=botOfferResponse(s,i=>i===p,now);
   if(response)return response.intent;
   const playable=playerCard(s,p);
   if(playable?.kind==='audit')return {type:'play',kind:'audit',...auditChoice()};
@@ -869,7 +874,7 @@ export function automatic(s,p,decision=0){
     ?s.freight.find(o=>o.owner===null&&player.deliveries<2&&exportPort(s,p,o)&&o.cargo.reduce((n,x,i)=>n+Math.max(0,x-hand[i]),0)===1)
     :null;
   const recipe=shipmentGoal?.cargo??(navalGoal?cost.fleet:cost[goal?.type])??cost.card;
-  const proposal=tradeProposal(s,p,recipe,profile);
+  const proposal=tradeProposal(s,p,recipe,profile,now);
   if(proposal)return proposal;
   if(s.bank){
     const exchange=pairedClassicTrade(s,p,goals);
@@ -894,6 +899,19 @@ export function automatic(s,p,decision=0){
       if(give>=0)return {type:'barter',give,get};
     }
     if(s.deck.length&&canPay(hand,cost.card))return {type:'card'};
+    if(!available.length&&decision+2<decisionLimit){
+      const rates=goods.map((_,i)=>bankRate(s,p,i));
+      for(const {type} of goals){
+        const costToBuild=cost[type];
+        const missing=goods.map((_,i)=>Math.max(0,costToBuild[i]-hand[i]));
+        if(missing.reduce((sum,units)=>sum+units,0)!==2||missing.some((units,i)=>units>s.bank[i]))continue;
+        const surplus=goods.map((_,i)=>Math.max(0,hand[i]-costToBuild[i]));
+        const payments=surplus.reduce((sum,units,i)=>sum+Math.floor(units/rates[i]),0);
+        if(payments<2)continue;
+        const give=surplus.findIndex((units,i)=>units>=rates[i]);
+        return {type:'barter',give,get:missing.findIndex(Boolean)};
+      }
+    }
     return available[0]??{type:'end'};
   }
   const wanted=best(needs,i=>-quote(s,p,i,true)-(hard?production[i]*.3:0));
