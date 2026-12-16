@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Readable} from 'node:stream';
-import {apply,automatic,awaitingBotTrade,botOfferResponse,canShip,create,points,recipeQuote} from '../engine.mjs';
+import {apply,automatic,awaitingBotTrade,botOfferResponse,canShip,create,points,recipeQuote,shipmentReward} from '../engine.mjs';
 import {server} from '../server.mjs';
 import {changes} from '../motion.mjs';
 
@@ -26,6 +26,48 @@ test('Un embarque consume la carga, paga la recompensa y reclama el contrato',()
   assert.equal(points(next,player),influence+1);
   assert.deepEqual(next.players[player].hand,[0,0,0,0,0,2]);
   assert.throws(()=>apply(next,player,{type:'ship',at:0},rng));
+});
+
+test('Portuaria da una sola moneda extra si la bolsa ocupa un muelle propio',()=>{
+  const game=create([{name:'Ana'},{name:'Beto'},{name:'Cora'}],random(27));
+  const player=game.active;
+  const contract=game.freight[0];
+  const docks=game.map.ports.flatMap(({e})=>[game.map.edges[e].a,game.map.edges[e].b]);
+  const inland=game.map.vertices.findIndex((_,vertex)=>!docks.includes(vertex));
+  const initial=shipmentReward(game,player,contract);
+  game.buildings[inland]={p:player,level:2,specialty:'harbor'};
+  game.buildings[docks[0]]={p:(player+1)%game.players.length,level:2,specialty:'harbor'};
+  assert.equal(shipmentReward(game,player,contract),initial);
+
+  game.buildings[docks[0]].p=player;
+  assert.equal(shipmentReward(game,player,contract),initial+1);
+  game.buildings[docks[1]]={p:player,level:2,specialty:'harbor'};
+  assert.equal(shipmentReward(game,player,contract),initial+1);
+});
+
+test('Agrícola e Industrial suman una unidad solo en sus regiones productivas',()=>{
+  for(const [specialty,eligible] of [['agriculture',[1,2]],['industry',[3,4]]]){
+    for(const material of [0,1,2,3,4]){
+      const rng=random(27);
+      const game=create([{name:'Ana'},{name:'Beto'},{name:'Cora'}],rng);
+      const player=game.active;
+      const region=game.map.tiles.findIndex(tile=>tile.g===material&&!tile.island);
+      const tile=game.map.tiles[region];
+      game.map.tiles.forEach(other=>{if(other.n===2)other.n=3;});
+      tile.n=2;
+      game.buildings[tile.vs[0]]={p:player,level:2,specialty};
+      game.phase='roll';
+      game.dice=[2];
+      const roll={type:'roll'};
+      const produced=apply(game,player,roll,rng);
+      const received=produced.players[player].hand[material]-game.players[player].hand[material];
+      assert.equal(received,eligible.includes(material)?3:2);
+
+      game.auditor=region;
+      const blocked=apply(game,player,roll,rng);
+      assert.equal(blocked.players[player].hand[material],game.players[player].hand[material]);
+    }
+  }
 });
 
 for(const size of [3,4]){
