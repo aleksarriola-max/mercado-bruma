@@ -132,7 +132,7 @@ function drawIsland(change){
       if(sceneUnavailable||scene3D)return;
       scene3D=renderer;
       drawIsland();
-      syncSpecialtyMarkers();
+      syncMapPreviews();
     }).catch(fallbackIsland);
     return;
   }
@@ -836,7 +836,7 @@ function render(change){
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
   app.innerHTML=room?.game?game(room.game):room?lobby():home();
   const dragonLandingDelay=drawIsland(change);
-  syncSpecialtyMarkers();
+  syncMapPreviews();
   if(selector)activeMapTarget(selector)?.focus();
   else if(control&&!dialog.open){
     const {act:turnControl,local:tool}=control;
@@ -954,7 +954,7 @@ document.addEventListener('input',event=>{
     const choice=specializations[event.target.value];
     preview.specialty=choice?event.target.value:undefined;
     $('#specialty-benefit').textContent=specialtyBenefit(room.game,room.me,preview);
-    syncSpecialtyMarkers();
+    syncMapPreviews();
     const marketPreview=$('#placement-port');
     if(marketPreview){
       const prices=previewPort(room.game,room.me,preview);
@@ -963,10 +963,7 @@ document.addEventListener('input',event=>{
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
-  if(form?.id==='dragon-destination'){
-    dragonRegion=event.target.value===''?null:Number(event.target.value);
-    form.querySelector('button[type=submit]').disabled=dragonRegion===null;
-  }
+  if(form?.id==='dragon-destination')updateDragonRegion(event.target);
   if(form?.id==='barter-form')updateBarterForm(form);
   if(form?.id==='card-form')updateCardForm(form);
   if(form?.id==='discard-form'){
@@ -1023,9 +1020,19 @@ function forgetSeat(seat){
   if(known?.token===seat.token)localStorage.removeItem(seatKey(seat.code));
   if(localStorage.getItem(recentRoomKey)===seat.code&&!savedSeat(seat.code))localStorage.removeItem(recentRoomKey);
 }
+function updateDragonRegion(select){
+  dragonRegion=select.value===''?null:Number(select.value);
+  select.form.querySelector('button[type=submit]').disabled=dragonRegion===null;
+  syncMapPreviews();
+}
 async function moveDragonTo(t){
   const g=room?.game;
   if(!g||g.active!==room.me||g.winner!==null||(g.phase!=='audit'&&card!=='audit')||!dragonDestination(g,t))return;
+  const picker=app.querySelector('[name=dragon-region]');
+  if(picker&&picker.value!==String(t)){
+    picker.value=String(t);
+    updateDragonRegion(picker);
+  }
   const target=g.targets[t];
   const choose=async victim=>{
     if(await action(card==='audit'?{type:'play',kind:'audit',t,victim}:{type:'move',t,victim})){
@@ -1285,12 +1292,17 @@ function specialtyRegions(game,{at,specialty}){
     return tile.n&&specialtyYieldBonus(specialty,tile.g);
   });
 }
-function syncSpecialtyMarkers(){
+function syncMapPreviews(){
   const game=room?.game;
   const regions=game&&preview?.type==='exchange'&&preview.specialty&&game.moves.exchange.includes(preview.at)
     ?specialtyRegions(game,preview).filter(id=>id!==game.auditor):[];
   for(const marker of app.querySelectorAll('.island-stage [data-region]')){
-    marker.classList.toggle('specialty-yield',regions.includes(Number(marker.dataset.region)));
+    const region=Number(marker.dataset.region);
+    marker.classList.toggle('specialty-yield',regions.includes(region));
+    const destination=region===dragonRegion&&marker.hasAttribute('data-tile');
+    marker.classList.toggle('dragon-region-preview',destination);
+    if(destination)marker.setAttribute('aria-current','location');
+    else marker.removeAttribute('aria-current');
   }
 }
 function specialtyBenefit(game,player,{at,specialty}){

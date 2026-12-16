@@ -300,3 +300,10 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Ofrecer una lista de regiones válidas con nombre y número de producción. La selección se confirma por separado y sigue las mismas reglas sobre colonias elegibles que el mapa.
 - **Evidencia.** En Chromium a 390 px, tras un siete, el foco pasó desde el descarte a la lista. Se escogió el destino con teclado, se movió al dragón y se volvió al comercio. Se verificaron un destino sin víctimas y otro con dos colonias elegibles. Escape devolvió el foco al botón sin mover al dragón. Se verificó además que la carta abre la misma lista y se gasta una sola vez tras confirmar. La región custodiada queda fuera de la lista. [Captura](auditoria/destinos-dragon.webp)
 - **Pendiente.** Probar la selección nativa de regiones en móviles físicos y con lectores de pantalla.
+
+## Ciclo 39 · Vincular la lista con el destino en el mapa
+
+- **Situación inicial.** Al elegir una región en la lista del Dragón vigía, el mapa no indicaba cuál se había elegido.
+- **Criterio.** Marcar una sola región antes de confirmar, actualizar el indicador al cambiar de región y retirarlo al borrar la selección o completar el movimiento. Exponer la ubicación seleccionada a las tecnologías de asistencia y conservar la marca de custodia.
+- **Evidencia.** En Chromium a 390 px con movimiento reducido, se verificaron el mapa ilustrado y el 3D. La región coincidió con la lista y expuso `aria-current="location"`. Al borrar la selección desapareció la marca. Se confirmó el movimiento hacia una región con dos colonias elegibles y se verificaron la posición guardada y el regreso al comercio. La suite pasó 50 de 50 pruebas y la compilación estática pasó. [Ilustrado](auditoria/destino-marcado-flat.webp) · [3D](auditoria/destino-marcado-3d.webp)
+- **Pendiente.** Verificar el contorno con zoom alto en teléfono físico y comprobar cómo se anuncia la selección en un lector de pantalla.
