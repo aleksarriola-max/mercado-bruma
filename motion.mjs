@@ -72,9 +72,6 @@ function sendCargo(tile,delay,amount){
 
 export function playMotion(change,game){
   if(!change)return;
-  if(change.rolled){
-    game.production.forEach(id=>document.querySelectorAll(`[data-region="${id}"]`).forEach(tile=>tile.classList.add('yield-highlight')));
-  }
   if(reduced())return;
   if(change.rolled){
     document.querySelectorAll('.die').forEach((e,i)=>{

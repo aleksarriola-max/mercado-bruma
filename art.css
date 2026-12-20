@@ -179,6 +179,7 @@ input,select{color:#fbecd4;background:#13252e;border-color:#4b6871}
 .placement-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: #183641; color: #fff1cc; }
 .placement-review > div { flex: 1 1 210px; display: grid; gap: 3px; }
 .placement-review span, .placement-review small { font-size: 12px; }
+.dragon-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .planned-building, .planned-route { pointer-events: none; stroke: #ffdc81; stroke-width: 3; stroke-dasharray: 5 3; }
 .planned-building { fill: #edc36a88; }
 .planned-route { stroke-width: 7; }
@@ -431,6 +432,7 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 .crossing-picker select {min-width:0;width:100%;min-height:44px}
 .board-bottom .actions {flex-wrap:wrap;max-width:100%}
 .dice-tray{display:flex;align-items:center;gap:13px;padding:9px 12px;border:1px solid #b59a66;border-radius:9px;background:radial-gradient(ellipse at top,#315d59,#143539);box-shadow:inset 0 3px 9px #0008}
+.dice-total{color:#fff2cf;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dice-tray .dice-tumble{animation:tray-bounce .65s var(--offset,0ms) both}
 @keyframes tray-bounce{
   0%{opacity:0;transform:translate(-14px,-27px) scale(.8)}
@@ -455,3 +457,33 @@ dialog.card-reveal{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 2
 @keyframes card-light{to{transform:translateX(110%)}}
 .island-port.trade-arrival{box-shadow:0 0 0 3px #ffdc89,0 0 20px #ffdc8966}
 @media(prefers-reduced-motion:reduce){.card-reveal .card-illustration::after{animation:none}}
+
+.dragon-guard-status{display:flex;align-items:center;gap:8px;margin:0;padding:6px 12px;border-top:1px dashed #8c8780;background:#20282f;color:#fff0d5;font-size:12px}
+.dragon-guard-status b,.island-token .blocked-symbol{display:inline-grid;place-items:center;min-width:16px;min-height:16px;border:1px solid currentColor;border-radius:3px;font-size:14px;line-height:1}
+.has-3d .island-token.island-audit{outline:1px dashed #fff1d2;outline-offset:2px;transform:translate(-50%,-10%)}
+.has-3d .island-token.island-audit b{color:inherit}
+
+
+.specialty-yield-marker { display: none; pointer-events: none; }
+.tile.specialty-yield .specialty-yield-marker { display: inline; }
+.tile .specialty-yield-marker circle { fill: #17343e; stroke: #ffe9a2; stroke-width: 1.5px; }
+.tile .specialty-yield-marker text { fill: #ffe9a2; font-size: 14px; font-weight: 800; }
+.island-markers .island-token.specialty-yield .specialty-yield-marker {
+  display: grid; place-items: center; position: absolute; bottom: -8px; right: -7px;
+  min-width: 19px; height: 19px; padding: 0 2px; border: 1px solid #ffe9a2; border-radius: 50%;
+  background: #17343e; color: #ffe9a2; font-size: 10px; font-weight: 800;
+}
+
+.dragon-destination { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:10px 14px; }
+.dragon-destination label { flex:1 1 180px; min-width:0; }
+.dragon-destination select,.dragon-destination button { min-height:44px; }
+.dragon-destination [data-dragon-help] { flex:0 0 100%; margin:0; }
+.dragon-destination [data-dragon-help]:empty { margin-top:-8px; }
+@media(max-width:480px){ .dragon-destination label { flex-basis:100%; } }
+
+.tile.dragon-region-preview .terrain-rim {
+  stroke:#ffe9a2; stroke-opacity:1; stroke-width:4px; stroke-dasharray:6 3;
+}
+.island-markers .island-token.dragon-region-preview {
+  outline:4px double #ffe9a2; outline-offset:2px;
+}
