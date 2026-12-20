@@ -9,7 +9,7 @@ function makeGame(seed){
   return create([{name:'Luz'},{bot:true},{bot:true}],rng);
 }
 
-test('La cámara 3D encuadra varios mapas y respeta el control manual durante la producción',t=>{
+test('La cámara 3D respeta el encuadre manual y el Dragón vigía conserva su pose al aterrizar',t=>{
   let rendered,board,frame,time=0;
   const motion={matches:true,addEventListener(){},removeEventListener(){}};
   t.after(()=>board?.dispose());
@@ -122,4 +122,19 @@ test('La cámara 3D encuadra varios mapas y respeta el control manual durante la
   board.mount({...stage,contains:()=>true},game,markers,null,null);
   pointer('pointermove',1,172,100);
   assert.ok(rendered.camera.position.distanceTo(reset)<.001);
+
+  board.mount(stage,game,markers,null,null);
+  const dragon=rendered.scene.getObjectByName('Dragón vigía');
+  const start=dragon.rotation.y;
+  game.auditor=(game.auditor+1)%game.map.tiles.length;
+  assert.equal(board.mount(stage,game,markers,null,{auditor:true}),1.5);
+  assert.equal(dragon.rotation.y,start,'El dragón conserva su orientación al despegar');
+  frame(time+=1500);
+  const landing=dragon.rotation.y;
+  assert.notEqual(landing,start,'El dragón se orienta hacia la región nueva');
+  frame(time+=65);
+  assert.equal(dragon.rotation.y,landing,'La pose no cambia al terminar el vuelo');
+  motion.matches=true;
+  board.mount(stage,game,markers,null,null);
+  assert.equal(dragon.rotation.y,landing,'La actualización con movimiento reducido conserva la pose');
 });

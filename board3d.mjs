@@ -149,7 +149,7 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
     hinge.add(wing);
     return hinge;
   });
-  let guarded=-1,dragonFlight=null;
+  let guarded=-1,dragonFlight=null,dragonHeading=.5;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stage,world,dynamic,layout,mapKey,piecesKey,projection=[];
   let boats=[],cargoBoat=null,effects=[],departure=null,victoryOrbit=null,productionFocus=null;
@@ -411,7 +411,8 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
       const [fromX,fromZ]=dragonFlight?.from??[x,z];
       const lift=Math.sin(progress*Math.PI)**1.15;
       dragon.position.set(fromX+(x-fromX)*glide-.30,height+.035+1.17*lift,fromZ+(z-fromZ)*glide-.24);
-      dragon.rotation.y=dragonFlight?.heading??.5;
+      const turn=clampBoard(progress*3,0,1);
+      dragon.rotation.y=dragonFlight?dragonFlight.headingFrom+dragonFlight.headingDelta*turn:dragonHeading;
       dragon.rotation.x=-.15*lift;
       dragon.scale.setScalar(.68+.25*lift);
       dragonShadow.position.set(dragon.position.x,height+.018,dragon.position.z);
@@ -558,6 +559,7 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
       piecesKey=null;departure=null;victoryOrbit=null;dragonFlight=null;
       if(newBoard){
         guarded=-1;
+        dragonHeading=.5;
         initialPolar=host.clientWidth<600 ? .32 : .76;
         angle=-.43;
         polar=initialPolar;
@@ -569,10 +571,15 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
     if(guarded!==game.auditor){
       const from=layout.centers[guarded];
       const to=layout.centers[game.auditor];
-      dragonFlight=from&&to&&change?.auditor&&!motion.matches?{
-        from,start:performance.now(),heading:Math.atan2(to[0]-from[0],to[1]-from[1])
-      }:null;
-      if(dragonFlight)dragonLandingDelay=dragonFlightMs/1000;
+      dragonFlight=null;
+      if(from&&to&&change?.auditor&&!motion.matches){
+        const headingFrom=dragon.rotation.y;
+        const difference=Math.atan2(to[0]-from[0],to[1]-from[1])-headingFrom;
+        const headingDelta=Math.atan2(Math.sin(difference),Math.cos(difference));
+        dragonFlight={from,start:performance.now(),headingFrom,headingDelta};
+        dragonHeading=headingFrom+headingDelta;
+        dragonLandingDelay=dragonFlightMs/1000;
+      }
       guarded=game.auditor;
     }
     dragon.visible=dragonShadow.visible=guarded>=0;

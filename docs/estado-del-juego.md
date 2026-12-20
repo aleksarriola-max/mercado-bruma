@@ -428,3 +428,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Llevar el foco del botón al estado del turno y asociar el total como descripción accesible. En un resultado que permite comerciar, Tab debe llevar a la siguiente acción disponible.
 - **Evidencia.** Chromium con movimiento reducido a 390 px en Mercado y 320 px en Reserva clásica. Se comprobó que Enter mueve el foco al estado, que su descripción coincide con el total y que Tab lleva a «Ir al mercado» o «Ir a la reserva». Pasaron las 50 pruebas y la compilación.
 - **Pendiente.** Escuchar el estado y el total con un lector de pantalla durante una partida.
+
+## Ciclo 53 · Mantener la orientación al aterrizar
+
+- **Situación inicial.** El Dragón vigía giraba de golpe hacia el destino al despegar y recuperaba su orientación inicial un fotograma después de posar.
+- **Criterio.** Girar hacia el destino al comienzo del vuelo, conservar el ángulo tras aterrizar y respetar el ajuste de movimiento reducido.
+- **Evidencia.** La prueba de Three.js compara el ángulo al despegar, al llegar y en el fotograma siguiente. También verifica la pose tras actualizar el mapa con movimiento reducido y conserva la duración de 1,5 segundos. Chromium confirmó la llegada y la marca de custodia con ambos ajustes de movimiento. Pasaron las 50 pruebas y la compilación. [Captura del tablero](auditoria/dragon-aterrizaje.webp)
+- **Pendiente.** Revisar la lectura de la silueta en teléfono físico. En el mapa general, la ficha de la región puede tapar parte del dragón posado.
