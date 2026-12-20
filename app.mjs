@@ -427,7 +427,8 @@ function home(){
   ${localMode?`<p>${invite&&staticDemo?'Abre el enlace original del anfitrión para entrar a la sala. ':''}${staticDemo
     ?'Aquí puedes jugar con bots. Para jugar con amigos, <a href="https://github.com/aleksarriola-max/mercado-bruma#salas-privadas-y-reconexión">abre una sala privada en un servidor de Mercado</a>.'
     :`<a href="${esc(new URL(invite?'?sala='+encodeURIComponent(invite):'./',base).href)}">Ir a las salas privadas</a>`}</p>`:''}
-  <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" enterkeyhint="go" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
+  <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" enterkeyhint="go" aria-describedby="join-error" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
+  ${localMode?'':'<div id="join-error" role="alert"></div>'}
   </form></div><div class="cover" aria-hidden="true"><div class="cover-light"></div><div class="harbor-caption"><i></i> La costa de Bruma</div></div></section>`;
 }
 function lobby(){
@@ -975,6 +976,10 @@ document.addEventListener('input',event=>{
     $('[data-local=placement-confirm]').disabled=!choice;
   }
   const form=event.target.closest('form');
+  if(form?.id==='entry'&&event.target.name==='code'){
+    const joinError=form.querySelector('#join-error');
+    if(joinError)joinError.textContent='';
+  }
   if(form?.id==='dragon-destination')updateDragonRegion(event.target);
   if(form?.id==='barter-form')updateBarterForm(form);
   if(form?.id==='card-form')updateCardForm(form);
@@ -1000,7 +1005,11 @@ async function startMatch(mode,body){
     if(mode==='solo')setGuide(guide);
     localStorage.setItem('mercado-profile',JSON.stringify({name:body.name,color:body.color,avatar:body.avatar}));
     useSeat(data);
-  }catch(error){tell(error.message);}finally{pending=false;}
+  }catch(error){
+    const joinError=mode==='join'&&$('#join-error');
+    if(joinError)joinError.textContent=error.status?error.message:'No se pudo conectar con el servidor de la sala. Inténtalo de nuevo.';
+    else tell(error.message);
+  }finally{pending=false;}
 }
 function useSeat(data){
   session={code:data.room.code,token:data.token};
@@ -1067,6 +1076,8 @@ document.addEventListener('submit',async e=>{
   if(pending)return;
   const f=e.target,d=new FormData(f);
   if(f.id==='entry'){
+    const joinError=f.querySelector('#join-error');
+    if(joinError)joinError.textContent='';
     const mode=e.submitter?.value??'solo';
     const profile={name:d.get('name'),color:d.get('color'),avatar:d.get('avatar')};
     const body={...profile,code:d.get('code').trim(),solo:mode==='solo',size:Number(d.get('size')),

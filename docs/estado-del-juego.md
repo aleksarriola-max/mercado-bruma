@@ -357,3 +357,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Enter en el campo de código debe ejecutar la misma acción que «Unirme». El campo ofrece la indicación «Ir» a los teclados compatibles.
 - **Evidencia.** En Chromium a 320 px con movimiento reducido, se creó una sala de ensayo y se escribió el código en otro navegador. Antes, Enter enviaba una solicitud de creación. Después, envió la solicitud de entrada y mostró la sala a la espera del anfitrión. Pasaron 50 pruebas y la compilación estática.
 - **Pendiente.** Repetir la entrada con el teclado virtual de un teléfono físico.
+
+## Ciclo 45 · Corregir un código de sala rechazado
+
+- **Situación inicial.** El error aparecía en un aviso temporal de 3,6 segundos, separado del campo donde se escribe el código.
+- **Criterio.** Mostrar un aviso persistente junto al código y asociarlo al campo. Al corregir el código, retirar el aviso y permitir reintentar conservando el nombre.
+- **Evidencia.** En Chromium a 320 px, un código inválido mantuvo el aviso visible después de 3,7 segundos y el foco permaneció en el campo al enviar con Enter. Se conservó el nombre y, al introducir el código correcto, se limpió el aviso y se abrió la sala. [Captura](auditoria/error-invitacion.webp)
+- **Pendiente.** Escuchar el anuncio y la descripción del campo con un lector de pantalla en un dispositivo físico.
