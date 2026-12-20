@@ -378,3 +378,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Si el estado del turno estaba enfocado, conservar el foco después de redibujarlo. En el árbol de accesibilidad, cada asiento debe recibir su texto de turno o de espera.
 - **Evidencia.** En dos sesiones de Chromium, el árbol de accesibilidad expuso «Turno de Luz» para el invitado y «Selecciona un cruce para fundar tu puesto» para la persona activa. Tras colocar el primer puesto y recibir la jugada en la otra sesión, el foco permaneció en el estado del turno. Se repitió la comprobación dos veces.
 - **Pendiente.** Escuchar el resultado con un lector de pantalla. La prueba del árbol verifica el texto y el rol expuestos por el navegador.
+
+## Ciclo 48 · Actualizar la demo que se puede jugar sin red
+
+- **Situación inicial.** La demo y el servidor compartían un nombre fijo de caché. Una publicación que cambiaba la interfaz sin modificar el service worker podía dejar el contenido anterior para cuando se cortara la conexión. En un alojamiento estático distinto de GitHub Pages, entrar a la raíz sin red mostraba la pantalla de desconexión.
+- **Criterio.** Cambiar la versión de la caché cuando cambie el contenido publicado. Una demo ya visitada debe poder abrir su mesa con bots desde la raíz sin red y conservar la partida guardada al actualizar.
+- **Evidencia.** Chromium a 390 px. Se guardó una partida en la compilación anterior, se publicó la nueva en la misma dirección, se cerró la pestaña anterior y se comprobó que se activó una caché nueva. Tras cortar la red, se abrió de nuevo la raíz y se recuperó la mesa de la misma persona. Pasaron las 50 pruebas y la compilación.
+- **Pendiente.** Repetir el cambio de versión en una instalación de la demo en un teléfono físico después de publicar.
