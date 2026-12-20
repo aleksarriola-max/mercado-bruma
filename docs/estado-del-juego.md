@@ -407,3 +407,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Exportar el resumen y las doce partidas por modalidad para comparar la misma semilla entre revisiones. Conservar la salida habitualmente usada.
 - **Evidencia.** `node scripts/measure-pace.mjs --json` devolvió dos informes idénticos byte por byte al repetirse. Las dos modalidades usaron las semillas 1 a 12 y la suma de cada grupo coincide con su resumen. La salida habitual coincide con la anterior al cambio. Mercado tuvo 52 de 531 turnos sin acción y mediana de 44,5 turnos. Reserva clásica tuvo 347 de 1028 y mediana de 85,5.
 - **Pendiente.** Recoger tiempos y turnos sin acción durante partidas humanas y conservarlos por separado de la simulación.
+
+## Ciclo 50 · Leer el total de la tirada sin contar puntos
+
+- **Situación inicial.** El total estaba en el nombre accesible del grupo de dados. En pantalla había que contar los puntos para conocer el número que determina la producción.
+- **Criterio.** Mostrar el total junto a las dos caras de los dados. Mantener el mismo valor accesible y mostrarlo con el sonido desactivado y el movimiento reducido.
+- **Evidencia.** Chromium en Mercado a 390 px y Reserva clásica a 320 px. Se tiró con Enter y se comprobó que el total visible coincidía con ambos dados y el nombre accesible. El valor se mantuvo al recargar. Ambos tamaños evitaron el desplazamiento horizontal. Pasaron las 50 pruebas y la compilación. [Mercado](auditoria/total-dados-mercado.webp) · [Reserva clásica](auditoria/total-dados-reserva.webp)
+- **Pendiente.** Observar si una persona nueva identifica el resultado y lo relaciona con la producción.
