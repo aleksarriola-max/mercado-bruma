@@ -442,3 +442,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Aumentar el tamaño de la criatura, desplazar la ficha dentro del encuadre y mantener legibles el número y la marca ×.
 - **Evidencia.** En Chromium se movió al dragón a una región periférica a 840 px con movimiento normal y a 390 px con movimiento reducido. La ficha quedó dentro del tablero y conservó el número, la marca y el nombre accesible. Las capturas muestran más silueta por encima de la ficha. Pasaron las 50 pruebas y la compilación. [840 px](auditoria/dragon-posado-840.webp) · [390 px](auditoria/dragon-posado-390.webp)
 - **Pendiente.** Revisar en un teléfono físico cuánto se reconoce la figura a escala general y con distintos ángulos manuales.
+
+## Ciclo 55 · Actualizar las acciones que preparan las pruebas
+
+- **Situación inicial.** GitHub Actions avisaba que forzaba Node.js 24 para ejecutar las versiones antiguas de `checkout` y `setup-node`.
+- **Criterio.** Usar versiones oficiales preparadas para Node.js 24 y conservar Node.js 22 como versión de prueba del proyecto. Verificar que el PR ejecute las pruebas y la compilación.
+- **Evidencia.** Los manifiestos de `checkout@v7.0.1` y `setup-node@v7.2.0` declaran Node.js 24.
+- **Pendiente.** El despliegue de Pages se verifica al publicar desde `main`.
