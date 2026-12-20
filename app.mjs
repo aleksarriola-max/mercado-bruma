@@ -196,6 +196,9 @@ function receive(next){
     if(barterForm&&(next.game?.turn!==room?.game?.turn||
       next.game?.phase!=='build'||next.game?.active!==next.me))dialog.close();
     const previous=room?.game,incoming=next.game;
+    const focused=document.activeElement;
+    const leftLobby=room?.code===next.code&&!previous&&incoming&&
+      (focused===document.body||focused?.closest('.lobby'));
     const discardFinished=dialog.open&&dialog.querySelector('#discard-form')&&
       (incoming?.phase!=='discard'||incoming.turn!==previous?.turn||!incoming.discard[next.me]);
     const wasWaitingForDiscards=previous?.phase==='discard'&&document.activeElement?.id==='turn-status';
@@ -229,6 +232,7 @@ function receive(next){
     if(barterForm&&dialog.open)updateBarterForm(barterForm,true);
     recordResult(next);
     const dragonLandingDelay=render(motion);
+    if(leftLobby&&!dialog.open)$('#turn-status')?.focus();
     if(discardFinished||wasWaitingForDiscards){
       (app.querySelector('[name=dragon-region]')??$('#turn-status'))?.focus();
     }

@@ -364,3 +364,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Mostrar un aviso persistente junto al código y asociarlo al campo. Al corregir el código, retirar el aviso y permitir reintentar conservando el nombre.
 - **Evidencia.** En Chromium a 320 px, un código inválido mantuvo el aviso visible después de 3,7 segundos y el foco permaneció en el campo al enviar con Enter. Se conservó el nombre y, al introducir el código correcto, se limpió el aviso y se abrió la sala. [Captura](auditoria/error-invitacion.webp)
 - **Pendiente.** Escuchar el anuncio y la descripción del campo con un lector de pantalla en un dispositivo físico.
+
+## Ciclo 46 · Conservar la orientación al abrir la mesa privada
+
+- **Situación inicial.** Cuando el anfitrión abría la mesa, el invitado que estaba en la pantalla de espera perdía el foco. El lector de pantalla quedaba sin un destino específico desde el que anunciar el estado.
+- **Criterio.** Cuando desaparece la pantalla de espera, llevar el foco al estado del turno si estaba en la sala o en el documento. Respetar el foco en la cabecera o en un diálogo.
+- **Evidencia.** Dos sesiones independientes de Chromium en una sala local. El invitado, a 320 px con movimiento reducido, dejó el foco en el botón de invitación. Antes de la corrección, al abrir la mesa el foco acababa en el documento. Después pasó al estado del turno y se mantuvo al actualizar la sala. Pasaron las 50 pruebas y la compilación.
+- **Pendiente.** Escuchar el anuncio con un lector de pantalla y comprobar si el invitado entiende a quién le toca empezar.
