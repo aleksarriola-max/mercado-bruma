@@ -23,6 +23,17 @@ El nivel general es **intermedio**, con una base técnica **avanzada** para un p
 
 Las salas públicas y el aprovisionamiento de Oracle están aplazados.
 
+## Prueba con dos personas · Recuperar una sala privada
+
+Usar dos navegadores en dispositivos de la misma red y una sala de ensayo. El equipo anfitrión arranca el servidor siguiendo las [instrucciones para invitaciones](../README.md#salas-privadas-y-reconexión) y [copias](../README.md#copias-de-seguridad-de-las-salas). La evidencia de este ensayo queda pendiente.
+
+1. Entrar desde ambos dispositivos usando la dirección de red del servidor. Guardar el enlace de invitación y jugar hasta que cada asiento haya colocado al menos un puesto.
+2. Anotar el asiento activo, la acción disponible y las piezas ya visibles. Si hay reloj de turno, anotar también el tiempo restante.
+3. Detener el servidor, copiar el directorio de datos y arrancar con la copia en la misma dirección y puerto. Mantener abiertas las pestañas mientras vuelve el servidor.
+4. Comprobar que cada navegador recupera su asiento y que ambos muestran las piezas ya colocadas. Cada jugador verifica su propia mano en privado.
+5. Completar la acción pendiente. Ambos jugadores deben ver la misma jugada aplicada una sola vez. Recargar uno de los dispositivos y comprobar que mantiene su asiento y ve la jugada.
+6. Registrar modalidad, navegadores y dispositivos, tiempo hasta poder volver a jugar, cualquier paso confuso y resultado de cada comprobación. Guardar capturas de la mesa sin incluir enlaces de invitación ni datos privados.
+
 ## Dragón vigía
 
 La jugada confirmada conserva su identificador interno `auditor` y las reglas del motor. El tablero 3D usa geometría original de Three.js para el cuerpo, alas, sombra y vuelo. La región custodiada queda identificada en ambos mapas. Si el jugador recarga o usa movimiento reducido, el dragón se muestra posado. El vuelo inicial está pensado para un acabado posterior con mayor detalle y sonido propio.
