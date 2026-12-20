@@ -410,13 +410,13 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
       const glide=1-(1-progress)**2;
       const [fromX,fromZ]=dragonFlight?.from??[x,z];
       const lift=Math.sin(progress*Math.PI)**1.15;
-      dragon.position.set(fromX+(x-fromX)*glide-.30,height+.035+1.17*lift,fromZ+(z-fromZ)*glide-.24);
+      dragon.position.set(fromX+(x-fromX)*glide-.18,height+.035+1.17*lift,fromZ+(z-fromZ)*glide-.34);
       const turn=clampBoard(progress*3,0,1);
       dragon.rotation.y=dragonFlight?dragonFlight.headingFrom+dragonFlight.headingDelta*turn:dragonHeading;
       dragon.rotation.x=-.15*lift;
-      dragon.scale.setScalar(.68+.25*lift);
+      dragon.scale.setScalar(.96+.18*lift);
       dragonShadow.position.set(dragon.position.x,height+.018,dragon.position.z);
-      dragonShadow.scale.set(.44+.12*lift,.28+.08*lift,1);
+      dragonShadow.scale.set(.55+.12*lift,.34+.08*lift,1);
       const flap=Math.sin(progress*7*Math.PI)*.36;
       wings.forEach((wing,i)=>{
         const side=i===0?-1:1;

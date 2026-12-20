@@ -435,3 +435,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Girar hacia el destino al comienzo del vuelo, conservar el ángulo tras aterrizar y respetar el ajuste de movimiento reducido.
 - **Evidencia.** La prueba de Three.js compara el ángulo al despegar, al llegar y en el fotograma siguiente. También verifica la pose tras actualizar el mapa con movimiento reducido y conserva la duración de 1,5 segundos. Chromium confirmó la llegada y la marca de custodia con ambos ajustes de movimiento. Pasaron las 50 pruebas y la compilación. [Captura del tablero](auditoria/dragon-aterrizaje.webp)
 - **Pendiente.** Revisar la lectura de la silueta en teléfono físico. En el mapa general, la ficha de la región puede tapar parte del dragón posado.
+
+## Ciclo 54 · Dar espacio al dragón posado
+
+- **Situación inicial.** En el mapa 3D, la ficha de custodia cubría parte de la silueta del dragón al aterrizar. En una región de número frecuente, el color del número también podía quedar oscuro sobre la ficha.
+- **Criterio.** Aumentar el tamaño de la criatura, desplazar la ficha dentro del encuadre y mantener legibles el número y la marca ×.
+- **Evidencia.** En Chromium se movió al dragón a una región periférica a 840 px con movimiento normal y a 390 px con movimiento reducido. La ficha quedó dentro del tablero y conservó el número, la marca y el nombre accesible. Las capturas muestran más silueta por encima de la ficha. Pasaron las 50 pruebas y la compilación. [840 px](auditoria/dragon-posado-840.webp) · [390 px](auditoria/dragon-posado-390.webp)
+- **Pendiente.** Revisar en un teléfono físico cuánto se reconoce la figura a escala general y con distintos ángulos manuales.
