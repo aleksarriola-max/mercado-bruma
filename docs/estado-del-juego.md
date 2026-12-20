@@ -34,6 +34,21 @@ Usar dos navegadores en dispositivos de la misma red y una sala de ensayo. El eq
 5. Completar la acción pendiente. Ambos jugadores deben ver la misma jugada aplicada una sola vez. Recargar uno de los dispositivos y comprobar que mantiene su asiento y ve la jugada.
 6. Registrar modalidad, navegadores y dispositivos, tiempo hasta poder volver a jugar, cualquier paso confuso y resultado de cada comprobación. Guardar capturas de la mesa sin incluir enlaces de invitación ni datos privados.
 
+## Prueba con jugadores · Primera partida y ritmo
+
+Registrar cada sesión en una ficha. Para comparar Mercado y Reserva clásica, mantener el formato y el número de asientos humanos y bots. Anotar el orden de las modalidades si juega el mismo grupo, porque la segunda partida aprovecha lo aprendido en la primera.
+
+| Campo | Qué anotar |
+| --- | --- |
+| Configuración | Revisión, modalidad, formato, reglas, asientos humanos y bots, navegador, dispositivo y forma de control. |
+| Primera partida | Si la persona nueva logra entrar, reconocer de quién es el turno, fundar un puesto, conectar una ruta, tirar, comerciar y ceder el turno. Si sale un siete, observar también el descarte y el Dragón vigía. |
+| Ayuda | Marcar cada paso como realizado por cuenta propia, con la guía del juego o con ayuda de otra persona. Anotar la primera duda y qué texto o control se pasó por alto. |
+| Duración | Minutos desde que se abre la mesa hasta la victoria. Si la prueba termina antes, registrar el tiempo y el motivo del corte. Anotar pausas y reconexiones aparte. |
+| Turnos sin acción | Contar entre los turnos humanos que se ceden. Marcar como sin acción los que terminaron sin una jugada de comercio o construcción. Registrar los turnos que resolvió el reloj por separado. |
+| Cámara y sonido | Anotar si se entendió qué produjo la tirada y dónde aterrizó el dragón. Registrar si el movimiento interrumpió el control de la cámara o si faltó alguna señal visible o audible. |
+
+Usar los ajustes de accesibilidad habituales de cada participante. Registrar si usa teclado, táctil, lector de pantalla o movimiento reducido. Guardar las observaciones de jugadores por separado de los informes de bots de `node scripts/measure-pace.mjs --json`. Esta ficha está pendiente de completar con sesiones reales.
+
 ## Dragón vigía
 
 La jugada confirmada conserva su identificador interno `auditor` y las reglas del motor. El tablero 3D usa geometría original de Three.js para el cuerpo, alas, sombra y vuelo. La región custodiada queda identificada en ambos mapas. Si el jugador recarga o usa movimiento reducido, el dragón se muestra posado. El vuelo inicial está pensado para un acabado posterior con mayor detalle y sonido propio.
