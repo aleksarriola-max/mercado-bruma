@@ -385,3 +385,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Cambiar la versión de la caché cuando cambie el contenido publicado. Una demo ya visitada debe poder abrir su mesa con bots desde la raíz sin red y conservar la partida guardada al actualizar.
 - **Evidencia.** Chromium a 390 px. Se guardó una partida en la compilación anterior, se publicó la nueva en la misma dirección, se cerró la pestaña anterior y se comprobó que se activó una caché nueva. Tras cortar la red, se abrió de nuevo la raíz y se recuperó la mesa de la misma persona. Pasaron las 50 pruebas y la compilación.
 - **Pendiente.** Repetir el cambio de versión en una instalación de la demo en un teléfono físico después de publicar.
+
+## Ciclo 49 · Comparar el ritmo semilla por semilla
+
+- **Situación inicial.** El medidor solo mostraba totales por modalidad. Dos cambios podían producir un total parecido aunque afectaran a partidas distintas.
+- **Criterio.** Exportar el resumen y las doce partidas por modalidad para comparar la misma semilla entre revisiones. Conservar la salida habitualmente usada.
+- **Evidencia.** `node scripts/measure-pace.mjs --json` devolvió dos informes idénticos byte por byte al repetirse. Las dos modalidades usaron las semillas 1 a 12 y la suma de cada grupo coincide con su resumen. La salida habitual coincide con la anterior al cambio. Mercado tuvo 52 de 531 turnos sin acción y mediana de 44,5 turnos. Reserva clásica tuvo 347 de 1028 y mediana de 85,5.
+- **Pendiente.** Recoger tiempos y turnos sin acción durante partidas humanas y conservarlos por separado de la simulación.

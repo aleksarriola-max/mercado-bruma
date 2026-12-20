@@ -38,15 +38,17 @@ function openingCoverage(game){
 
 const openingBucket=()=>({seats:0,rolls:0,produced:0,completed:0,idle:0,routes:0});
 const seeds=Array.from({length:12},(_,index)=>index+1);
+const report=[];
 for(const classic of [false,true]){
   let completed=0,idle=0;
-  const lengths=[];
+  const lengths=[],perSeed=[];
   const opening={upToHalf:openingBucket(),overHalf:openingBucket()};
   const routeCoverage={both:openingBucket(),missing:openingBucket()};
   const completedRolls={seven:0,produced:0,noMaterials:0};
   const idleRolls={...completedRolls};
   const idleCauses={noLegalRecipe:0,canBuildOrBuy:0,canTradeAndBuild:0,bankOutOfStock:0,notEnoughToFinishWithBank:0};
   for(const seed of seeds){
+    const completedBefore=completed,idleBefore=idle;
     let state=seed;
     const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32);
     const seats=Array.from({length:4},()=>({bot:true}));
@@ -100,10 +102,11 @@ for(const classic of [false,true]){
     }
     if(game.winner===null)throw Error(`Semilla ${seed} sin ganador en 4000 acciones.`);
     lengths.push(game.turn+1);
+    perSeed.push({seed,turns:game.turn+1,completed:completed-completedBefore,idle:idle-idleBefore});
   }
   lengths.sort((a,b)=>a-b);
   const middle=lengths.length/2;
-  console.log({
+  const summary={
     mode:classic?'Reserva clásica':'Mercado',
     games:lengths.length,
     completed,
@@ -114,5 +117,8 @@ for(const classic of [false,true]){
     opening,
     routeCoverage,
     ...(classic?{idleCauses}:{})
-  });
+  };
+  report.push({summary,perSeed});
 }
+if(process.argv.includes('--json'))console.log(JSON.stringify(report,null,2));
+else for(const {summary} of report)console.log(summary);
