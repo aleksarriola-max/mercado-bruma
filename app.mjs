@@ -9,6 +9,7 @@ const localMode=staticDemo||new URL(location.href).searchParams.get('local')==='
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
 const $=s=>document.querySelector(s);
+const producedThisRoll=(g,id)=>Boolean(g?.lastDice.length&&g.production?.includes(id));
 const activeMapTarget=selector=>{
   const stage=app.querySelector('.island-stage');
   return (stage?.classList.contains('has-3d')?stage.querySelector('.island-markers'):stage)?.querySelector(selector);
@@ -100,7 +101,8 @@ function islandMarkers(host,g){
     const audit=canAudit&&dragonDestination(g,i);
     const attributes={region:i,gather:tile.g>=0&&tile.vs.some(v=>g.buildings[v]?.p===room.me)?tile.g:''};
     Object.assign(attributes,audit?{tile:i}:{inspect:''});
-    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
+    const label=(audit?'Auditar ':'')+(tile.g===-2?tile.island+' · sin explorar':goods[tile.g]??'Tierras yermas')+(tile.n?' · '+tile.n:'')+(blocked?' · producción bloqueada por el Dragón vigía':'')
+      +(producedThisRoll(g,i)?' · produjo en esta tirada':'');
     button('island-token'+(blocked?' island-audit auditor-piece':'')+([6,8].includes(tile.n)?' island-hot':''),
       label+(freightRoute?.origin===i?' · Origen del contrato':''),`<span>${glyph[tile.g]??(tile.g===-2?'?':'≈')}</span><b>${tile.n||'—'}</b>${blocked?'<b class="blocked-symbol" aria-hidden="true">×</b>':''}${freightRoute?.origin===i?'<sup class="freight-marker">O</sup>':''}${tile.n?'<span class="specialty-yield-marker" aria-hidden="true">+1</span>':''}`,attributes,{region:i});
   });
@@ -507,7 +509,8 @@ function map(g){
     const blocked=i===g.auditor;
     const trigger=targets&&dragonDestination(g,i);
     const label=(t.g===-2?t.island+' · sin explorar':goods[t.g]??'Tierras yermas')+(t.n?' · '+t.n:'')
-      +(freightRoute?.origin===i?' · Origen del contrato':'')+(blocked?' · producción bloqueada por el Dragón vigía':'');
+      +(freightRoute?.origin===i?' · Origen del contrato':'')+(blocked?' · producción bloqueada por el Dragón vigía':'')
+      +(producedThisRoll(g,i)?' · produjo en esta tirada':'');
     const column=j%3,row=Math.floor(j/3);
     return `<g class="tile ${trigger?'target':''}" transform="translate(${t.x} ${t.y})" data-region="${i}" data-gather="${t.vs.some(v=>g.buildings[v]?.p===room.me)&&t.g>=0?t.g:''}" ${trigger?`data-tile="${i}" ${focus} aria-label="Auditar ${label}"`:`data-inspect ${focus} aria-label="${label}"`}>
     <g transform="scale(${t.island?39/55:1})" class="${t.g===-2?'fog-tile':''}"><polygon points="${landHex}" fill="${terrain[j]}"/>
@@ -1335,6 +1338,7 @@ function syncMapPreviews(){
   for(const marker of app.querySelectorAll('.island-stage [data-region]')){
     const region=Number(marker.dataset.region);
     marker.classList.toggle('specialty-yield',regions.includes(region));
+    marker.classList.toggle('yield-highlight',producedThisRoll(game,region));
     const destination=region===dragonRegion&&marker.hasAttribute('data-tile');
     marker.classList.toggle('dragon-region-preview',destination);
     if(destination)marker.setAttribute('aria-current','location');
@@ -1424,7 +1428,8 @@ function describeMap(target){
     const access=portAtCrossing(g,Number(crossing));
     tip.textContent=tiles.join('  |  ')+(access?'  |  Puerto '+(access.g<0?'general':'de '+goods[access.g]):'');
   }else if(region!==undefined){
-    tip.textContent=(activeFreightRoute(g)?.origin===Number(region)?'Origen del contrato · ':'')+tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'');
+    tip.textContent=(activeFreightRoute(g)?.origin===Number(region)?'Origen del contrato · ':'')+tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'')
+      +(producedThisRoll(g,Number(region))?'  |  Produjo en esta tirada':'');
   }else {
     const entry=g.map.ports.find(o=>o.e===Number(port));
     const name=entry.g<0?'Puerto general':`Puerto de ${goods[entry.g]}`;

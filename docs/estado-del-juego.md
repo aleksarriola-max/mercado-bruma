@@ -414,3 +414,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Mostrar el total junto a las dos caras de los dados. Mantener el mismo valor accesible y mostrarlo con el sonido desactivado y el movimiento reducido.
 - **Evidencia.** Chromium en Mercado a 390 px y Reserva clásica a 320 px. Se tiró con Enter y se comprobó que el total visible coincidía con ambos dados y el nombre accesible. El valor se mantuvo al recargar. Ambos tamaños evitaron el desplazamiento horizontal. Pasaron las 50 pruebas y la compilación. [Mercado](auditoria/total-dados-mercado.webp) · [Reserva clásica](auditoria/total-dados-reserva.webp)
 - **Pendiente.** Observar si una persona nueva identifica el resultado y lo relaciona con la producción.
+
+## Ciclo 51 · Mantener las marcas de producción durante el turno
+
+- **Situación inicial.** El efecto visual de la tirada marcaba las regiones que produjeron. Las marcas se perdían cuando se volvía a dibujar el mapa o se recargaba.
+- **Criterio.** Mostrar las marcas a partir de la tirada guardada hasta que se ceda el turno. Conservarlas al recargar o cambiar de mapa y describirlas en el nombre accesible de cada región.
+- **Evidencia.** En Chromium a 390 px con movimiento reducido, se abrieron partidas de ensayo guardadas después de una tirada en ambas modalidades. Los mapas 3D e ilustrado señalaron exactamente las dos regiones registradas por el motor. Al cargar el estado de inicio del siguiente turno, quedaron cero marcas. Pasaron las 50 pruebas y la compilación. [Ilustrado](auditoria/produccion-persistente-ilustrado.webp) · [3D](auditoria/produccion-persistente-3d.webp)
+- **Pendiente.** Observar si una persona nueva conecta las marcas con el total de los dados y los materiales recibidos.
