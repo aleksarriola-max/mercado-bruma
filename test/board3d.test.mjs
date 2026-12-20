@@ -9,20 +9,21 @@ function makeGame(seed){
   return create([{name:'Luz'},{bot:true},{bot:true}],rng);
 }
 
-test('La cámara 3D respeta el encuadre manual y el Dragón vigía conserva su pose al aterrizar',t=>{
-  let rendered,board,frame,time=0;
+test('El tablero 3D respeta el encuadre, la pose del Dragón vigía y la visibilidad',t=>{
+  let rendered,board,frame,intersect,time=0,frames=0;
   const motion={matches:true,addEventListener(){},removeEventListener(){}};
   t.after(()=>board?.dispose());
   class Renderer {
     domElement={className:'',setAttribute(){},addEventListener(){}};
     setPixelRatio(){}
     setSize(){}
-    render(scene,camera){rendered={scene,camera};}
+    render(scene,camera){rendered={scene,camera};frames++;}
     dispose(){}
   }
   class Observer {observe(){} disconnect(){}}
   for(const [key,value] of Object.entries({
-    ResizeObserver:Observer,matchMedia:()=>motion,document:{hidden:false},performance:{now:()=>time},
+    ResizeObserver:Observer,IntersectionObserver:class extends Observer{constructor(callback){super();intersect=callback;}},
+    matchMedia:()=>motion,document:{hidden:false},performance:{now:()=>time},
     requestAnimationFrame:callback=>{frame=callback;return 1;},cancelAnimationFrame:()=>{},devicePixelRatio:1
   })){
     const old=Object.getOwnPropertyDescriptor(globalThis,key);
@@ -137,4 +138,15 @@ test('La cámara 3D respeta el encuadre manual y el Dragón vigía conserva su p
   motion.matches=true;
   board.mount(stage,game,markers,null,null);
   assert.equal(dragon.rotation.y,landing,'La actualización con movimiento reducido conserva la pose');
+
+  motion.matches=false;
+  board.mount(stage,game,markers,null,null);
+  intersect([{target:stage,isIntersecting:false}]);
+  const hiddenFrames=frames;
+  frame(time+=65);
+  assert.equal(frames,hiddenFrames,'El tablero fuera de pantalla no vuelve a dibujarse');
+  intersect([{target:stage,isIntersecting:true}]);
+  assert.equal(frames,hiddenFrames+1,'El tablero se dibuja al volver a estar visible');
+  frame(time+=65);
+  assert.equal(frames,hiddenFrames+2,'El ciclo de animación se reanuda');
 });

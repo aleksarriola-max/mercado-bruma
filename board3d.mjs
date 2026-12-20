@@ -160,6 +160,19 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
   const targetY=.35;
   let fitPoints=[];
   const observer=new ResizeObserver(()=>resize());
+  let stageVisible=true;
+  const visibilityObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    const entry=entries.find(item=>item.target===stage);
+    if(!entry||stageVisible===entry.isIntersecting)return;
+    stageVisible=entry.isIntersecting;
+    if(!stageVisible){
+      if(animation)cancelAnimationFrame(animation);
+      animation=0;
+      return;
+    }
+    repaint(performance.now());
+    scheduleFrame();
+  }):null;
   const temp=new T.Object3D();
 
   function disposeGroup(group){
@@ -439,14 +452,17 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
       element.style.top=((1-vector.y)*50)+'%';
     }
   }
+  function scheduleFrame(){
+    if(stageVisible&&!animation&&(!motion.matches||effects.length))animation=requestAnimationFrame(frame);
+  }
   function frame(time){
     animation=0;
-    if(!stage?.isConnected)return;
+    if(!stage?.isConnected||!stageVisible)return;
     if(!document.hidden&&(!motion.matches||effects.length)&&time-lastFrame>32){
       repaint(time);
       lastFrame=time;
     }
-    if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
+    scheduleFrame();
   }
   const controls={
     move(dx,dy){
@@ -523,11 +539,12 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
       viewDirty=true;
     }
     repaint(performance.now());
-    if(!motion.matches&&!animation)animation=requestAnimationFrame(frame);
+    scheduleFrame();
   }
   motion.addEventListener('change',onMotionChange);
   function releaseStage(){
     observer.disconnect();
+    visibilityObserver?.disconnect();
     if(animation)cancelAnimationFrame(animation);
     animation=0;
     stage=null;
@@ -542,6 +559,7 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
     gameId=game.id;
     releaseStage();
     stage=host;
+    stageVisible=true;
     if(productionFocus&&(motion.matches||preview||change?.rolled||change?.victory||
       productionFocus.gameId!==game.id||productionFocus.phase!==game.phase||productionFocus.roll!==game.rollSerial)){
       productionFocus=null;
@@ -598,6 +616,7 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
     host.prepend(renderer.domElement);
     host.classList.add('has-3d');
     observer.observe(host);
+    visibilityObserver?.observe(host);
     resize();
     const produced=game.production??[];
     if(change?.rolled&&!change.victory&&!motion.matches&&!preview&&!manualView&&produced.length>0&&produced.length<=3){
@@ -608,7 +627,7 @@ export function createBoard3D(T,{onLoss,pointerHost,seatColor=(_,i)=>seatColors[
         points.every(other=>Math.hypot(point.x-other.x,point.y-other.y)<.55));
       if(clustered)productionFocus={start:performance.now()+680,gameId:game.id,phase:game.phase,roll:game.rollSerial};
     }
-    if(!motion.matches||effects.length)animation=requestAnimationFrame(frame);
+    scheduleFrame();
     return dragonLandingDelay;
   }
   return {mount,controls,detach,dispose(){

@@ -460,3 +460,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 ### Verificación adicional de privacidad y recuperación
 
 Con un servidor local y dos sesiones independientes de Chromium a 390 px, se cargó una sala de ensayo preparada para comprar Bonanza. El comprador vio la carta y el aviso de que solo podría jugarla en el próximo turno. El invitado recibió únicamente el recuento de cartas del comprador, también en la respuesta HTTP. Tras guardar la carta, reiniciar el servidor y recargar ambos navegadores, Bonanza seguía en la mano privada del comprador. La prueba cubre el flujo con el servidor real y asientos automatizados. Sigue pendiente observarlo con dos personas.
+
+## Ciclo 57 · Pausar el dibujo del mapa 3D fuera de pantalla
+
+- **Situación inicial.** Al bajar hasta el comercio, el mapa 3D seguía dibujándose aunque quedara fuera del área visible.
+- **Criterio.** Suspender el ciclo de dibujo mientras el mapa esté fuera de pantalla y reanudarlo al volver. El estado de la partida sigue recibiendo actualizaciones.
+- **Evidencia.** En Chromium a 390 px se contaron llamadas de dibujo de WebGL durante 600 ms por posición del navegador. Antes hubo 5652 fuera de pantalla. Después hubo cero en esa posición y 5652 al volver al mapa. La prueba de Three.js verifica la pausa y la reanudación. Pasaron las 50 pruebas y la compilación.
+- **Pendiente.** Medir el comportamiento en un teléfono físico. El conteo de Chromium describe el trabajo de dibujo en la prueba, sin medir consumo o autonomía.
