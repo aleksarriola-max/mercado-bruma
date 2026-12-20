@@ -83,6 +83,19 @@ test('Dos asientos recuperan su sala por HTTP después de reiniciar el servidor'
   const repeated=await request(roomPath+'/action',{type:'post',at:guestPost,key:'puesto-sol'},guest.body.token);
   assert.equal(repeated.status,200);
   assert.equal(repeated.body.seq,played.seq);
-  const continued=await play(guest,'route',restored[1].body.game.moves.route[0],'ruta-sol');
+  const guestRoute=restored[1].body.game.moves.route[0];
+  const continued=await play(guest,'route',guestRoute,'ruta-sol');
   assert.equal(continued.seq,played.seq+1);
+
+  // Both seats should see the guest’s first move after recovery.
+  const resumedViews=await Promise.all(seats.map(({body})=>request(roomPath,undefined,body.token)));
+  for(const [seat,result] of resumedViews.entries()){
+    assert.equal(result.status,200);
+    assert.equal(result.body.me,seat);
+    assert.equal(result.body.seq,continued.seq);
+    assert.equal(result.body.game.routes[guestRoute],1);
+    assert.equal(result.body.game.phase,continued.game.phase);
+    assert.equal(result.body.game.active,continued.game.active);
+    assert.equal(result.body.game.players[1-seat].hand,undefined);
+  }
 });

@@ -325,3 +325,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Enlazar el estado por área con los ciclos que lo respaldan y concentrar la lista principal en comprobaciones pendientes dentro del alcance.
 - **Evidencia.** El README ya enlaza a este tablero. Se revisaron `main` y los PR abiertos #9, #10 y #50. La lista ahora recoge comprobaciones de salas privadas y mesa local, y las entradas distinguen evidencia automatizada de observaciones pendientes con jugadores.
 - **Pendiente.** Ejecutar la sesión privada con dos personas y registrar la recuperación. Las pruebas humanas siguen abiertas. Pasaron las 50 pruebas automatizadas y la compilación estática del ciclo 41.
+
+## Ciclo 42 · Comprobar la primera jugada tras restaurar una sala
+
+- **Situación inicial.** La prueba HTTP comprobaba los dos asientos tras restaurar la copia, pero solo comprobaba la respuesta inmediata a la siguiente jugada del invitado.
+- **Criterio.** Tras colocar la ruta, ambos asientos deben recuperar la misma revisión, ruta, fase y asiento activo. Cada asiento conserva su identidad y la mano del otro permanece privada.
+- **Evidencia.** La prueba HTTP de recuperación verifica ambas vistas después de la ruta del invitado. Pasaron las 50 pruebas automatizadas y la compilación estática.
+- **Pendiente.** Repetir la recuperación en los navegadores de dos personas y observar la indicación para retomar la jugada.
