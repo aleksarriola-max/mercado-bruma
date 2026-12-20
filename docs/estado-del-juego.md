@@ -350,3 +350,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Explicar la diferencia en la pantalla inicial y dar acceso a las instrucciones de sala desde la demo. En el servidor, ofrecer un enlace directo al formulario que conserve el código de invitación si existe.
 - **Evidencia.** Chromium a 390 px con movimiento reducido. Se abrió la compilación estática con un código y se comprobó el aviso y el enlace de ayuda. En la mesa local del servidor, se siguió «Ir a las salas privadas» y se verificó que el código aparecía en el formulario y que se podía elegir «Crear sala privada». [Captura de la demo](auditoria/menu-sala-privada.webp)
 - **Pendiente.** Observar si una persona que recibe una invitación identifica qué enlace abrir.
+
+## Ciclo 44 · Unirse a una sala con Enter
+
+- **Situación inicial.** Al pulsar Enter en el código, el navegador enviaba el formulario mediante su primer botón y abría una partida con bots.
+- **Criterio.** Enter en el campo de código debe ejecutar la misma acción que «Unirme». El campo ofrece la indicación «Ir» a los teclados compatibles.
+- **Evidencia.** En Chromium a 320 px con movimiento reducido, se creó una sala de ensayo y se escribió el código en otro navegador. Antes, Enter enviaba una solicitud de creación. Después, envió la solicitud de entrada y mostró la sala a la espera del anfitrión. Pasaron 50 pruebas y la compilación estática.
+- **Pendiente.** Repetir la entrada con el teclado virtual de un teléfono físico.

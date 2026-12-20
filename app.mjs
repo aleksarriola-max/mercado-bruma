@@ -427,7 +427,7 @@ function home(){
   ${localMode?`<p>${invite&&staticDemo?'Abre el enlace original del anfitrión para entrar a la sala. ':''}${staticDemo
     ?'Aquí puedes jugar con bots. Para jugar con amigos, <a href="https://github.com/aleksarriola-max/mercado-bruma#salas-privadas-y-reconexión">abre una sala privada en un servidor de Mercado</a>.'
     :`<a href="${esc(new URL(invite?'?sala='+encodeURIComponent(invite):'./',base).href)}">Ir a las salas privadas</a>`}</p>`:''}
-  <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
+  <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" enterkeyhint="go" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
   </form></div><div class="cover" aria-hidden="true"><div class="cover-light"></div><div class="harbor-caption"><i></i> La costa de Bruma</div></div></section>`;
 }
 function lobby(){
@@ -1284,6 +1284,12 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{
   void sound.unlock();
+  if(e.key==='Enter'&&!e.isComposing&&e.target.matches('#entry input[name="code"]')){
+    e.preventDefault();
+    const form=e.target.form;
+    form.requestSubmit(form.querySelector('button[value="join"]'));
+    return;
+  }
   if(e.key==='Escape'&&preview&&!dialog.open){
     app.querySelector('[data-local=placement-cancel]')?.click();
     return;
