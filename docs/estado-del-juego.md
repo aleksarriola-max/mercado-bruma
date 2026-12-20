@@ -447,5 +447,5 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 
 - **Situación inicial.** GitHub Actions avisaba que forzaba Node.js 24 para ejecutar las versiones antiguas de `checkout` y `setup-node`.
 - **Criterio.** Usar versiones oficiales preparadas para Node.js 24 y conservar Node.js 22 como versión de prueba del proyecto. Verificar que el PR ejecute las pruebas y la compilación.
-- **Evidencia.** Los manifiestos de `checkout@v7.0.1` y `setup-node@v7.2.0` declaran Node.js 24.
+- **Evidencia.** Los manifiestos de `checkout@v7.0.1` y `setup-node@v7.2.0` declaran Node.js 24. GitHub Actions aprobó las 50 pruebas y la compilación sin emitir el aviso de Node.js 20. [Ejecución de CI](https://github.com/aleksarriola-max/mercado-bruma/actions/runs/50682772600/job/156391897092)
 - **Pendiente.** El despliegue de Pages se verifica al publicar desde `main`.
