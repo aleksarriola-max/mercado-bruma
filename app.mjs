@@ -245,6 +245,7 @@ function receive(next){
     playMotion(motion,next.game);
     sound.play(motion,dragonLandingDelay);
     syncCardReveal();
+    syncCardHand();
   }else room=next;
 }
 async function action(a){
@@ -330,6 +331,28 @@ function syncCardReveal(){
   if(status.textContent!==message)status.textContent=message;
   const play=panel.querySelector('[data-local=play-new-card]');
   if(play)play.disabled=!!unavailable;
+}
+function cardHandMarkup(g,seat){
+  const cards=g.players[seat].cards;
+  if(!cards.length)return '<p>Todavía no tienes cartas.</p>';
+  return cards.map((entry,i)=>{
+    const {name,effect}=cardDetails(g,entry);
+    const action=Object.hasOwn(actionCards,entry.kind);
+    const unavailable=cardAvailability(g,seat,entry);
+    return `<div class="card-row"><div><b>${name}</b><p>${effect}</p>
+      ${action&&unavailable?`<small>${unavailable}</small>`:''}</div>
+      ${action?`<button data-card="${i}" ${unavailable?'disabled':''}>Jugar</button>`:''}</div>`;
+  }).join('');
+}
+function syncCardHand(){
+  const hand=dialog.open&&dialog.querySelector('[data-card-hand]');
+  if(!hand||!room?.game)return;
+  const updated=hand.cloneNode();
+  updated.innerHTML=cardHandMarkup(room.game,room.me);
+  if(updated.isEqualNode(hand))return;
+  const hadFocus=hand.contains(document.activeElement);
+  hand.replaceWith(updated);
+  if(hadFocus)dialog.querySelector('[data-local=close]')?.focus();
 }
 async function dismissCardReveal(){
   const panel=dialog.querySelector('.revealed-card');
@@ -1288,14 +1311,7 @@ document.addEventListener('click',async e=>{
     return modal('Descartar mercancías',`<form id="discard-form" data-needed="${needed}"><p id="discard-count" role="status">0 de ${needed} seleccionadas</p><div class="trade-fields">${fields}</div><button class="primary" disabled>Confirmar descarte</button></form>`);
   }
   if(d.local==='cards'){
-    const cards=g.players[room.me].cards;
-    return modal('Cartas de influencia',cards.length?cards.map((entry,i)=>{
-      const {name,effect}=cardDetails(g,entry);
-      const unavailable=cardAvailability(g,room.me,entry);
-      return `<div class="card-row"><div><b>${name}</b><p>${effect}</p>
-        ${unavailable&&Object.hasOwn(actionCards,entry.kind)?`<small>${unavailable}</small>`:''}</div>
-        ${Object.hasOwn(actionCards,entry.kind)?`<button data-card="${i}" ${unavailable?'disabled':''}>Jugar</button>`:''}</div>`;
-    }).join(''):'<p>Todavía no tienes cartas.</p>');
+    return modal('Cartas de influencia',`<section data-card-hand>${cardHandMarkup(g,room.me)}</section>`);
   }
   if(d.local==='play-new-card'){
     const purchase=dialog.querySelector('.revealed-card')?.dataset.purchase;

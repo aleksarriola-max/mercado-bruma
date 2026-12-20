@@ -449,3 +449,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Usar versiones oficiales preparadas para Node.js 24 y conservar Node.js 22 como versión de prueba del proyecto. Verificar que el PR ejecute las pruebas y la compilación.
 - **Evidencia.** Los manifiestos de `checkout@v7.0.1` y `setup-node@v7.2.0` declaran Node.js 24. GitHub Actions aprobó las 50 pruebas y la compilación sin emitir el aviso de Node.js 20. [Ejecución de CI](https://github.com/aleksarriola-max/mercado-bruma/actions/runs/50682772600/job/156391897092)
 - **Pendiente.** El despliegue de Pages se verifica al publicar desde `main`.
+
+## Ciclo 56 · Actualizar las cartas mientras la mano está abierta
+
+- **Situación inicial.** La mano solo evaluaba las cartas al abrirse. Una actualización de la sala podía cambiar el turno o retirar una carta, mientras el diálogo conservaba los botones anteriores.
+- **Criterio.** Actualizar las cartas y su disponibilidad a partir del último estado del asiento. Si una actualización reemplaza el botón enfocado, llevar el foco al cierre del diálogo. Conservar el foco cuando la mano sigue igual.
+- **Evidencia.** En Chromium a 390 px se simularon respuestas sucesivas de una sala con estados generados por el motor. Al jugar Bonanza, desapareció de la mano abierta, Acaparamiento quedó bloqueada y el foco pasó a Cerrar. En el siguiente turno, el mismo diálogo volvió a habilitar Acaparamiento. Pasaron las 50 pruebas y la compilación. [Captura](auditoria/cartas-mano-vigente.webp)
+- **Pendiente.** Repetir el cambio de turno con dos personas en sala privada y observar si se entiende el aviso de disponibilidad.
