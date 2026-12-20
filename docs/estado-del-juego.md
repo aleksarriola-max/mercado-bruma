@@ -343,3 +343,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Tras colocar la ruta, ambos asientos deben recuperar la misma revisión, ruta, fase y asiento activo. Cada asiento conserva su identidad y la mano del otro permanece privada.
 - **Evidencia.** La prueba HTTP de recuperación verifica ambas vistas después de la ruta del invitado. Pasaron las 50 pruebas automatizadas y la compilación estática.
 - **Pendiente.** Repetir la recuperación en los navegadores de dos personas y observar la indicación para retomar la jugada.
+
+## Ciclo 43 · Orientar al jugador desde la demo hacia una sala privada
+
+- **Situación inicial.** La demo ocultaba el formulario de salas sin explicar dónde jugar con amigos. La mesa local abierta en el servidor tampoco ofrecía un regreso directo al formulario.
+- **Criterio.** Explicar la diferencia en la pantalla inicial y dar acceso a las instrucciones de sala desde la demo. En el servidor, ofrecer un enlace directo al formulario que conserve el código de invitación si existe.
+- **Evidencia.** Chromium a 390 px con movimiento reducido. Se abrió la compilación estática con un código y se comprobó el aviso y el enlace de ayuda. En la mesa local del servidor, se siguió «Ir a las salas privadas» y se verificó que el código aparecía en el formulario y que se podía elegir «Crear sala privada». [Captura de la demo](auditoria/menu-sala-privada.webp)
+- **Pendiente.** Observar si una persona que recibe una invitación identifica qué enlace abrir.

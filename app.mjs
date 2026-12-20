@@ -4,7 +4,8 @@ import {changes,playMotion} from './motion.mjs?v=ritmo';
 import {createSound} from './sound.mjs?v=ritmo';
 const base=new URL('./',import.meta.url);
 const standalone=location.protocol==='file:';
-const localMode=standalone||!!document.querySelector('meta[name="mercado-demo"]')||location.hostname.endsWith('.github.io')||new URL(location.href).searchParams.get('local')==='1';
+const staticDemo=standalone||!!document.querySelector('meta[name="mercado-demo"]')||location.hostname.endsWith('.github.io');
+const localMode=staticDemo||new URL(location.href).searchParams.get('local')==='1';
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
 const $=s=>document.querySelector(s);
@@ -423,6 +424,9 @@ function home(){
   </details>
   <label class="bot-level">Dificultad de rivales<select name="botLevel">${Object.entries(botLevels).map(([key,label])=>`<option value="${key}" ${key==='normal'?'selected':''}>${label}</option>`).join('')}</select></label>
   <div class="entry-buttons"><button name="mode" value="solo" class="primary">${saved?'Nueva partida':localMode?'Jugar en este dispositivo':'Jugar con bots'} <span>→</span></button>${localMode?'':'<button name="mode" value="host">Crear sala privada</button>'}</div>
+  ${localMode?`<p>${invite&&staticDemo?'Abre el enlace original del anfitrión para entrar a la sala. ':''}${staticDemo
+    ?'Aquí puedes jugar con bots. Para jugar con amigos, <a href="https://github.com/aleksarriola-max/mercado-bruma#salas-privadas-y-reconexión">abre una sala privada en un servidor de Mercado</a>.'
+    :`<a href="${esc(new URL(invite?'?sala='+encodeURIComponent(invite):'./',base).href)}">Ir a las salas privadas</a>`}</p>`:''}
   <div class="join" ${localMode?'hidden':''}><label>Código de sala<input name="code" maxlength="6" value="${esc(invite??'')}" placeholder="ABC123"></label><button name="mode" value="join">Unirme</button></div>
   </form></div><div class="cover" aria-hidden="true"><div class="cover-light"></div><div class="harbor-caption"><i></i> La costa de Bruma</div></div></section>`;
 }
