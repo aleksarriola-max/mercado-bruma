@@ -371,3 +371,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Cuando desaparece la pantalla de espera, llevar el foco al estado del turno si estaba en la sala o en el documento. Respetar el foco en la cabecera o en un diálogo.
 - **Evidencia.** Dos sesiones independientes de Chromium en una sala local. El invitado, a 320 px con movimiento reducido, dejó el foco en el botón de invitación. Antes de la corrección, al abrir la mesa el foco acababa en el documento. Después pasó al estado del turno y se mantuvo al actualizar la sala. Pasaron las 50 pruebas y la compilación.
 - **Pendiente.** Escuchar el anuncio con un lector de pantalla y comprobar si el invitado entiende a quién le toca empezar.
+
+## Ciclo 47 · Mantener el foco en el estado del turno
+
+- **Situación inicial.** Una actualización posterior a la apertura podía redibujar el estado del turno y devolver el foco al documento.
+- **Criterio.** Si el estado del turno estaba enfocado, conservar el foco después de redibujarlo. En el árbol de accesibilidad, cada asiento debe recibir su texto de turno o de espera.
+- **Evidencia.** En dos sesiones de Chromium, el árbol de accesibilidad expuso «Turno de Luz» para el invitado y «Selecciona un cruce para fundar tu puesto» para la persona activa. Tras colocar el primer puesto y recibir la jugada en la otra sesión, el foco permaneció en el estado del turno. Se repitió la comprobación dos veces.
+- **Pendiente.** Escuchar el resultado con un lector de pantalla. La prueba del árbol verifica el texto y el rol expuestos por el navegador.

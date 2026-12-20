@@ -855,6 +855,7 @@ function render(change){
   const dragonLandingDelay=drawIsland(change);
   syncMapPreviews();
   if(selector)activeMapTarget(selector)?.focus();
+  else if(focused?.id==='turn-status'&&!dialog.open)$('#turn-status')?.focus({preventScroll:true});
   else if(control&&!dialog.open){
     const {act:turnControl,local:tool}=control;
     const sameControl=turnControl?app.querySelector(`[data-act="${turnControl}"]:enabled`)
