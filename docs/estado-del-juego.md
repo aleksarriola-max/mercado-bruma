@@ -314,3 +314,7 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 - **Criterio.** Explicar antes de confirmar si hay cero, una o varias colonias elegibles. Actualizar el aviso al cambiar o borrar el destino y marcarlo como estado para tecnologías de asistencia.
 - **Evidencia.** En Chromium a 390 px con movimiento reducido se verificaron las tres variantes en el mapa ilustrado. Borrar la selección quitó el aviso. Con dos candidatas apareció la elección de colonia y con cero o una el movimiento se resolvió directamente. La suite pasó 50 de 50 pruebas y la compilación estática pasó. [Captura](auditoria/ayuda-destino-dragon.webp)
 - **Pendiente.** Escuchar el aviso con un lector de pantalla físico durante la selección de destinos.
+
+### Verificación adicional en sala privada
+
+En un servidor local con una sala privada de prueba, se abrió la mesa en dos sesiones de Chromium sin cuentas. El primer asiento eligió una región y dejó el foco en la lista. Al conectarse el segundo asiento, el primero conservó la región, el foco y el aviso. Se confirmó el movimiento con teclado y la custodia se actualizó en ambos asientos. Esta comprobación cubre el cambio de presencia durante la selección. El anuncio del aviso con un lector de pantalla en un dispositivo físico queda pendiente.
