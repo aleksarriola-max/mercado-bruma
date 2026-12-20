@@ -2,27 +2,26 @@
 
 El nivel general es **intermedio**, con una base técnica **avanzada** para un proyecto web personal. La escala es novato, principiante, intermedio, avanzado, profesional y maestro. La evaluación se refiere a lo que se ha construido y comprobado en el juego.
 
-| Área | Nivel actual | Qué existe y qué falta comprobar |
+| Área | Nivel actual | Evidencia y comprobación pendiente |
 | --- | --- | --- |
-| Identidad y dirección de arte | Intermedio | Costa, puertos y cartas reconocibles. Falta consolidar el estilo de criaturas, personajes y efectos. |
-| Reglas y decisiones | Avanzado | Motor, dos modalidades, contratos, cartas y bots. Falta observar qué estrategias eligen jugadores humanos. |
-| Ritmo y equilibrio | Intermedio | Simulaciones repetibles. Falta medir duración y turnos inactivos con el grupo. |
-| Aprendizaje | Intermedio | Guía contextual y ayudas de construcción. Falta observar la primera partida de una persona nueva. |
-| Controles y accesibilidad | Intermedio | Teclado, lista de cruces, mapa ilustrado y movimiento reducido. Faltan pruebas con lectores de pantalla y teléfonos físicos. |
-| Cámara, animación y sonido | Intermedio | Dados, producción, cartas, embarques y controles de cámara. El Dragón vigía es el primer personaje animado de esta revisión. Falta evaluar el acabado y la lectura en una partida real. |
-| Multijugador | Intermedio | Invitaciones y reconexión verificadas en pruebas locales. Falta una URL pública para jugar con amigos. |
-| Guardado y recuperación | Avanzado | Pruebas de recuperación, caducidad y dos asientos por HTTP. Falta verificar el disco y restaurar una copia en el alojamiento real. |
-| Rendimiento | Intermedio | Mapa alternativo y suspensión de animaciones con movimiento reducido. Faltan datos en equipos físicos modestos. |
-| Pruebas y publicación | Avanzado | Pruebas automatizadas, compilación y Pages pública. Las mejoras técnicas recientes se revisan en el PR #9. |
-| Operación y mantenimiento | Principiante | Repositorio y workflow documentados. Queda pendiente operar la primera instancia pública de salas. |
+| Multijugador privado y local | Intermedio | Dos asientos sin cuenta, recuperación y conservación de la selección al entrar el invitado (ciclos 1, 8–11 y 40). Falta una sesión con amigos en equipos distintos. |
+| Aprendizaje | Intermedio | Guía para colocar las primeras piezas, comerciar y resolver un siete (ciclos 2, 3, 21 y 38–40). Falta observar una primera partida sin indicaciones externas. |
+| Accesibilidad | Intermedio | Teclado, gestos emulados, movimiento reducido y marcas que se distinguen sin color (ciclos 2, 5, 10–12 y 35–40). Faltan lector de pantalla y táctil en dispositivos físicos. |
+| Dirección de arte | Intermedio | Tableros y Dragón vigía con identidad costera propia. Falta comprobar la lectura de regiones y piezas durante una partida en un teléfono. |
+| Cámara, animación y sonido | Intermedio | Encuadre manual preservado, gesto de acercamiento y señales sonoras verificadas en Chromium (ciclos 4, 17–20 y 35–37). Falta valorar el aterrizaje, el volumen y el encuadre con jugadores. |
+| Reglas, motor y equilibrio | Avanzado | Pruebas de producción, protección y reloj, y medición con semillas comparables (ciclos 6, 13 y 26–27). Falta medir el ritmo con personas en ambas modalidades. |
+| Guardado y recuperación | Avanzado | Restauración de copia y reintentos probados en servidor local (ciclos 1, 14–16). Falta un ensayo con amigos que interrumpan la sesión y retomen sus asientos. |
+| Pruebas y publicación | Avanzado | El ciclo 40 verificó 50 pruebas, compilación estática y CI en su rama de revisión. El PR #50 contiene los cambios acumulados hasta ese ciclo. |
 
 ## Lista para retomar
 
-- [ ] Alojar y verificar una sala pública con dos amigos.
-- [ ] Probar el Dragón vigía con gente y ajustar escala, aterrizaje y lectura de la región.
-- [ ] Observar una primera partida completa y registrar dudas.
-- [ ] Medir ritmo, equilibrio y rendimiento en teléfonos físicos.
-- [ ] Ensayar la restauración de una copia en el alojamiento de salas.
+- [ ] Completar una partida privada o local con dos personas, interrumpir la sesión y recuperar ambos asientos tras reiniciar.
+- [ ] Observar a una persona nueva desde el primer puesto hasta el comercio y la resolución de un siete. Registrar dónde se detiene o pide ayuda.
+- [ ] Recorrer esas acciones con teclado, lector de pantalla y tacto en teléfonos físicos. Revisar legibilidad, controles y rendimiento con movimiento reducido.
+- [ ] Valorar en la misma sesión el aterrizaje del Dragón vigía, las señales sonoras y el control manual de la cámara.
+- [ ] Medir duración y turnos sin acción en ambas modalidades. Guardar por separado los resultados humanos y las simulaciones con bots.
+
+Las salas públicas y el aprovisionamiento de Oracle están aplazados.
 
 ## Dragón vigía
 
@@ -318,3 +317,11 @@ La jugada confirmada conserva su identificador interno `auditor` y las reglas de
 ### Verificación adicional en sala privada
 
 En un servidor local con una sala privada de prueba, se abrió la mesa en dos sesiones de Chromium sin cuentas. El primer asiento eligió una región y dejó el foco en la lista. Al conectarse el segundo asiento, el primero conservó la región, el foco y el aviso. Se confirmó el movimiento con teclado y la custodia se actualizó en ambos asientos. Esta comprobación cubre el cambio de presencia durante la selección. El anuncio del aviso con un lector de pantalla en un dispositivo físico queda pendiente.
+
+
+## Ciclo 41 · Poner al día el tablero de seguimiento
+
+- **Situación inicial.** La lista principal aún pedía abrir una sala pública y la evaluación de pruebas citaba el PR #9 como referencia de las mejoras recientes.
+- **Criterio.** Enlazar el estado por área con los ciclos que lo respaldan y concentrar la lista principal en comprobaciones pendientes dentro del alcance.
+- **Evidencia.** El README ya enlaza a este tablero. Se revisaron `main` y los PR abiertos #9, #10 y #50. La lista ahora recoge comprobaciones de salas privadas y mesa local, y las entradas distinguen evidencia automatizada de observaciones pendientes con jugadores.
+- **Pendiente.** Ejecutar la sesión privada con dos personas y registrar la recuperación. Las pruebas humanas siguen abiertas. Pasaron las 50 pruebas automatizadas y la compilación estática del ciclo 41.
