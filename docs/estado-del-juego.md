@@ -456,3 +456,7 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Actualizar las cartas y su disponibilidad a partir del último estado del asiento. Si una actualización reemplaza el botón enfocado, llevar el foco al cierre del diálogo. Conservar el foco cuando la mano sigue igual.
 - **Evidencia.** En Chromium a 390 px se simularon respuestas sucesivas de una sala con estados generados por el motor. Al jugar Bonanza, desapareció de la mano abierta, Acaparamiento quedó bloqueada y el foco pasó a Cerrar. En el siguiente turno, el mismo diálogo volvió a habilitar Acaparamiento. Pasaron las 50 pruebas y la compilación. [Captura](auditoria/cartas-mano-vigente.webp)
 - **Pendiente.** Repetir el cambio de turno con dos personas en sala privada y observar si se entiende el aviso de disponibilidad.
+
+### Verificación adicional de privacidad y recuperación
+
+Con un servidor local y dos sesiones independientes de Chromium a 390 px, se cargó una sala de ensayo preparada para comprar Bonanza. El comprador vio la carta y el aviso de que solo podría jugarla en el próximo turno. El invitado recibió únicamente el recuento de cartas del comprador, también en la respuesta HTTP. Tras guardar la carta, reiniciar el servidor y recargar ambos navegadores, Bonanza seguía en la mano privada del comprador. La prueba cubre el flujo con el servidor real y asientos automatizados. Sigue pendiente observarlo con dos personas.
