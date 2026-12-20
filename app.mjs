@@ -823,7 +823,7 @@ function game(g){
   ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${tideWarning}
   ${coach(g)}
-  <div class="columns"><section class="board-pane"><div class="board-bottom"><span id="turn-status" tabindex="-1" role="status" aria-live="polite">${esc(message)}${receipt?` <strong class="production-receipt">${esc(receipt)}</strong>`:''}</span><div class="actions">${g.lastDice.length?`<div class="dice-tray" role="group" aria-label="Tirada de ${diceTotal}">${g.lastDice.map(die).join('')}<strong class="dice-total" aria-hidden="true">Total ${diceTotal}</strong></div>`:''}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?`<button data-local="jump-trade">${g.bank?'Ir a la reserva':'Ir al mercado'}</button><button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>`:''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
+  <div class="columns"><section class="board-pane"><div class="board-bottom"><span id="turn-status" tabindex="-1" role="status" aria-live="polite"${g.lastDice.length?' aria-describedby="turn-dice"':''}>${esc(message)}${receipt?` <strong class="production-receipt">${esc(receipt)}</strong>`:''}</span><div class="actions">${g.lastDice.length?`<div id="turn-dice" class="dice-tray" role="group" aria-label="Tirada de ${diceTotal}">${g.lastDice.map(die).join('')}<strong class="dice-total" aria-hidden="true">Total ${diceTotal}</strong></div>`:''}${active&&g.phase==='roll'?'<button class="primary" data-act="roll">Tirar dados</button>':''}${build?`<button data-local="jump-trade">${g.bank?'Ir a la reserva':'Ir al mercado'}</button><button data-local="jump-build">Construir</button><button class="primary" data-act="end">Ceder turno</button>`:''}${g.phase==='discard'&&g.discard[me]?'<button data-local="discard">Descartar</button>':''}</div></div>
     <div class="board-top"><span>${phases[g.phase]}</span><div class="camera-tools"><span id="clock"></span><div class="camera-orbit" hidden>
     <button type="button" data-local="orbit-left" aria-label="Girar el mapa a la izquierda">←</button>
     <button type="button" data-local="orbit-right" aria-label="Girar el mapa a la derecha">→</button>
@@ -865,7 +865,8 @@ function render(change){
     const sameControl=turnControl?app.querySelector(`[data-act="${turnControl}"]:enabled`)
       :tool?app.querySelector(`[data-local="${tool}"]:enabled`):null;
     const samePicker=focusedPicker?app.querySelector(`select[name="${focusedPicker}"]:enabled`):null;
-    (sameControl??samePicker)?.focus({preventScroll:true});
+    const rollStatus=turnControl==='roll'&&change?.rolled?$('#turn-status'):null;
+    (sameControl??samePicker??rollStatus)?.focus({preventScroll:true});
   }
   clock();
   return dragonLandingDelay;

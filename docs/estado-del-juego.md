@@ -421,3 +421,10 @@ En un servidor local con una sala privada de prueba, se abrió la mesa en dos se
 - **Criterio.** Mostrar las marcas a partir de la tirada guardada hasta que se ceda el turno. Conservarlas al recargar o cambiar de mapa y describirlas en el nombre accesible de cada región.
 - **Evidencia.** En Chromium a 390 px con movimiento reducido, se abrieron partidas de ensayo guardadas después de una tirada en ambas modalidades. Los mapas 3D e ilustrado señalaron exactamente las dos regiones registradas por el motor. Al cargar el estado de inicio del siguiente turno, quedaron cero marcas. Pasaron las 50 pruebas y la compilación. [Ilustrado](auditoria/produccion-persistente-ilustrado.webp) · [3D](auditoria/produccion-persistente-3d.webp)
 - **Pendiente.** Observar si una persona nueva conecta las marcas con el total de los dados y los materiales recibidos.
+
+## Ciclo 52 · Continuar con teclado después de tirar los dados
+
+- **Situación inicial.** Al activar «Tirar dados» con Enter, el botón desaparecía y el foco regresaba al documento. La vista mostraba el número en el grupo de dados, separado del estado del turno.
+- **Criterio.** Llevar el foco del botón al estado del turno y asociar el total como descripción accesible. En un resultado que permite comerciar, Tab debe llevar a la siguiente acción disponible.
+- **Evidencia.** Chromium con movimiento reducido a 390 px en Mercado y 320 px en Reserva clásica. Se comprobó que Enter mueve el foco al estado, que su descripción coincide con el total y que Tab lleva a «Ir al mercado» o «Ir a la reserva». Pasaron las 50 pruebas y la compilación.
+- **Pendiente.** Escuchar el estado y el total con un lector de pantalla durante una partida.
