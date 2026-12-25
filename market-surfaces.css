@@ -179,4 +179,6 @@
 @media (max-width: 480px) {
   .table .board-pane .inventory-dock { display: grid; gap: 4px; }
   .table .dock-title { display: block; font-size: 13px; }
+  .table .placement-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table .placement-copy, .table .placement-review .specialty-picker { grid-column: 1 / -1; }
 }
