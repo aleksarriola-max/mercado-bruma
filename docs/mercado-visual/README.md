@@ -1,0 +1,20 @@
+﻿# Mercado visual alrededor del tablero
+
+Comparación en Chromium a 1440 y 390 px. Las dos versiones reproducen la misma mesa local, con el tablero 3D, una carta en mano, recursos para construir y contratos costeros. La versión base corresponde a `4e05556`.
+
+| Vista | Antes | Después |
+| --- | --- | --- |
+| Mesa · 1440 px | [Captura](antes-desktop.webp) | [Captura](despues-desktop.webp) |
+| Mesa · 390 px | [Captura](antes-390.webp) | [Captura](despues-390.webp) |
+| Cartas · 1440 px | [Captura](antes-desktop-cartas.webp) | [Captura](despues-desktop-cartas.webp) |
+| Cartas · 390 px | [Captura](antes-390-cartas.webp) | [Captura](despues-390-cartas.webp) |
+| Confirmación de ruta · 1440 px | [Captura](antes-desktop-obra.webp) | [Captura](despues-desktop-obra.webp) |
+| Confirmación de ruta · 390 px | [Captura](antes-390-obra.webp) | [Captura](despues-390-obra.webp) |
+
+- Construcción. Las cinco opciones muestran una miniatura original, el coste y la disponibilidad. La confirmación reutiliza la miniatura de la obra elegida.
+- Cartas. Cada carta de la mano lleva el recorte de su ilustración y conserva su texto de disponibilidad.
+- Almacén y jugadores. El almacén muestra su título en móvil y alinea los recuentos. Los asientos señalan el turno con texto y distinguen los colores mediante un borde y un medallón.
+- Mercado y contratos. Los encabezados, los movimientos de precio, los requisitos y los paneles de registro comparten el tratamiento visual de un libro de cuentas portuario.
+- Blender 5.3.1. [Atlas integrado](../../art/renders-overnight/miniaturas.webp) y [script de render](../../art/renders-overnight/miniaturas.py). Desde la raíz se puede regenerar con `blender -b --python art/renders-overnight/miniaturas.py`.
+
+Pasaron las 35 pruebas de `npm test` y se generó la demo con `node scripts/build-demo.mjs`. En Chromium se comprobó la ausencia de desbordamiento horizontal y de errores de navegador, la apertura de cartas y la selección y cancelación de una ruta en ambos anchos.
