@@ -1,4 +1,4 @@
-﻿# Mercado visual alrededor del tablero
+# Mercado visual alrededor del tablero
 
 Comparación en Chromium a 1440 y 390 px. Las dos versiones reproducen la misma mesa local, con el tablero 3D, una carta en mano, recursos para construir y contratos costeros. La versión base corresponde a `4e05556`.
 
@@ -16,5 +16,7 @@ Comparación en Chromium a 1440 y 390 px. Las dos versiones reproducen la misma 
 - Almacén y jugadores. El almacén muestra su título en móvil y alinea los recuentos. Los asientos señalan el turno con texto y distinguen los colores mediante un borde y un medallón.
 - Mercado y contratos. Los encabezados, los movimientos de precio, los requisitos y los paneles de registro comparten el tratamiento visual de un libro de cuentas portuario.
 - Blender 5.3.1. [Atlas integrado](../../art/renders-overnight/miniaturas.webp) y [script de render](../../art/renders-overnight/miniaturas.py). Desde la raíz se puede regenerar con `blender -b --python art/renders-overnight/miniaturas.py`.
+
+- Unreal Engine 5.9. [Referencia de iluminación y materiales del almacén](../../art/renders-overnight/unreal-almacen.png) y [script del editor](../../art/renders-overnight/unreal-almacen.py). El render es material de revisión fuera del paquete web.
 
 Pasaron las 35 pruebas de `npm test` y se generó la demo con `node scripts/build-demo.mjs`. En Chromium se comprobó la ausencia de desbordamiento horizontal y de errores de navegador, la apertura de cartas y la selección y cancelación de una ruta en ambos anchos.
