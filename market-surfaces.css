@@ -1,0 +1,271 @@
+/* Port ledger surfaces around the board. */
+.table, #dialog {
+  --ledger-ink: #122327;
+  --ledger-top: #203639;
+  --ledger-stroke: #5a6558;
+  --ledger-brass: #e8c18a;
+  --ledger-text: #d0dcd4;
+}
+.table .panel, .table .below > div {
+  background: linear-gradient(150deg, var(--ledger-top), var(--ledger-ink) 72%);
+  border: 1px solid var(--ledger-stroke);
+  border-radius: 8px;
+  box-shadow: inset 0 1px #eed6a019, 0 6px 18px #08171957;
+}
+.table .panel-head {
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #a3a18354;
+}
+.table .panel h2, .table .below h2 {
+  color: var(--ledger-brass);
+  font: 600 22px Georgia, serif;
+}
+.table .round {
+  background: var(--ledger-ink);
+  border-color: #8b795a;
+  font-variant-numeric: tabular-nums;
+}
+.table .seat {
+  position: relative;
+  gap: 8px;
+  padding: 8px;
+  background: var(--ledger-ink);
+  border-color: var(--ledger-stroke);
+  border-inline-start: 3px solid var(--seat);
+}
+.table .seat.current {
+  background: linear-gradient(120deg, #454337, var(--ledger-ink));
+  border-block-color: #c7a572;
+  border-inline-end-color: #c7a572;
+}
+.table .seat i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  background: #182627;
+  color: var(--seat);
+  border: 1px solid var(--seat);
+  box-shadow: inset 0 0 0 2px #132327, 0 3px 8px #0b161b;
+  font: normal 15px Georgia, serif;
+}
+.table .seat span { color: var(--ledger-text); line-height: 1.3; }
+.table .seat-turn {
+  color: #ffe1a8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.table .seat strong { align-self: center; }
+.model-miniature {
+  --sprite: 0%;
+  display: block;
+  width: 50px;
+  aspect-ratio: 1;
+  flex: none;
+  background: url('./art/renders-overnight/miniaturas.webp') var(--sprite) center / 500% 100% no-repeat;
+}
+.model-miniature[data-model="post"] { --sprite: 25%; }
+.model-miniature[data-model="exchange"] { --sprite: 50%; }
+.model-miniature[data-model="card"] { --sprite: 75%; }
+.model-miniature[data-model="fleet"] { --sprite: 100%; }
+.table .recipe {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 6px;
+  background: #112225;
+  border-color: #58655e;
+}
+.table .recipe.chosen {
+  background: #373b2f;
+  border-color: var(--ledger-brass);
+  box-shadow: inset 3px 0 var(--ledger-brass);
+}
+.recipe > .model-miniature {
+  background-color: #263737;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #95aa9429;
+}
+.recipe-copy > b { display: block; color: #fff0d3; }
+.table .recipe-copy > small { display: block; margin: 2px 0 0; }
+.table .recipe-hint { line-height: 1.35; }
+.table .recipe > button, .table .extras > button {
+  min-height: 36px;
+  padding-inline: 8px;
+}
+.table .recipe-help { grid-column: 1 / -1; }
+.table .extras { margin-top: 9px; gap: 6px; }
+.table .card-drawer { display: inline-flex; align-items: center; gap: 3px; color: #ffe9c8; }
+.card-drawer .model-miniature { width: 28px; }
+.table .placement-review {
+  background: var(--ledger-ink);
+  border-block: 1px solid #9c805a;
+}
+.table .placement-copy {
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+}
+.placement-copy .model-miniature { grid-column: 1; grid-row: 1 / span 3; }
+.placement-copy > :not(.model-miniature) { grid-column: 2; }
+.table .crossing-picker { accent-color: var(--ledger-brass); }
+.table .board-pane .inventory-dock {
+  width: max-content;
+  margin: 8px auto;
+  background: var(--ledger-ink);
+  border-color: #948461;
+  border-radius: 7px;
+  box-shadow: inset 0 1px #f6cd8329;
+}
+.table .dock-title { color: var(--ledger-brass); font: 600 15px Georgia, serif; }
+.table .inventory > div {
+  min-width: 0;
+  color: #fff0ce;
+  background: #263936;
+  border: 1px solid #3f5550;
+  font-variant-numeric: tabular-nums;
+}
+.table .quote { border-color: #97a79638; }
+.table .quote-actions button { min-height: 32px; }
+.table .market-bulletin {
+  padding: 8px;
+  margin-bottom: 0;
+  background: #112225;
+  border-inline-start: 2px solid #b99762;
+  line-height: 1.45;
+}
+.market-bulletin b { color: var(--ledger-brass); }
+.table .freight article {
+  background: #172c2e;
+  border-color: #54695e;
+  box-shadow: inset 0 2px #aa896b36;
+}
+.table .freight-requirements { color: #f5dcb5; }
+.table .season-report { background: var(--ledger-ink); border-color: var(--ledger-stroke); }
+#dialog:has(.card-row), #dialog.card-reveal {
+  background: var(--ledger-ink);
+  border-color: #a8885c;
+}
+#dialog:has(.card-row) .modal-head {
+  border-bottom: 1px solid var(--ledger-stroke);
+  padding-bottom: 10px;
+}
+#dialog .card-row {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 8px;
+  margin-top: 7px;
+  background: var(--ledger-top);
+  border: 1px solid var(--ledger-stroke);
+  border-radius: 6px;
+}
+#dialog .card-row b { color: #ffe5ba; }
+#dialog .card-thumb {
+  width: 55px;
+  height: 58px;
+  border: 1px solid #9d825a;
+  border-radius: 3px;
+}
+@media (max-width: 680px) {
+  .table .seat { padding: 6px; gap: 5px; }
+  .table .seat i { width: 22px; height: 22px; font-size: 12px; }
+  .table .inventory-dock .inventory > div { padding-inline: 2px; }
+}
+@media (max-width: 480px) {
+  .table .board-pane .inventory-dock { display: grid; gap: 4px; }
+  .table .dock-title { display: block; font-size: 13px; }
+  .table .placement-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table .placement-copy, .table .placement-review .specialty-picker { grid-column: 1 / -1; }
+}
+
+/* Keep the active build choices and shipping details easy to scan. */
+.table .hand .panel-head { margin-bottom: 10px; }
+.table .recipe > .model-miniature {
+  background-color: #253d3b;
+  box-shadow: inset 0 0 0 1px #b8cc9e42;
+}
+.table .recipe.chosen > .model-miniature { background-color: #53503a; }
+.table .recipe > button:not(:disabled) { border-color: #bc9868; }
+.table .recipe-copy > b { font-size: 14px; }
+.table .recipe-hint { color: #c6d5ca; }
+.table .seat > strong {
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #101d20;
+  border: 1px solid #9eb2a438;
+}
+.table .inventory > div { border-block-start: 2px solid #b8976c; }
+#dialog .card-thumb { width: 60px; height: 74px; }
+#dialog .card-row { grid-template-columns: 60px minmax(0, 1fr) auto; }
+
+.table .freight { padding-top: 0; }
+.table .freight-cover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 112px;
+  margin: 0 -13px 12px;
+  padding: 16px 13px;
+  border-radius: 7px 7px 0 0;
+  border-bottom: 1px solid #a99572;
+  background:
+    linear-gradient(90deg, #0b1a1df5, #0b1a1daa 53%, #0b1a1d2b),
+    linear-gradient(0deg, #0b1a1dd9, transparent),
+    url('./art/renders-overnight/embarque.webp') right 54% / min(100%, 720px) auto no-repeat,
+    #122327;
+}
+.freight-cover span { color: #f9e2b9; font-size: 13px; }
+.freight-guide summary, .port-directory summary {
+  cursor: pointer;
+  color: var(--ledger-brass);
+  font-weight: 700;
+}
+.freight-guide summary { padding: 4px 0; font-size: 13px; }
+.freight-guide p { color: var(--ledger-text); font-size: 13px; line-height: 1.55; }
+.freight-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  border-inline-start: 2px solid #b99c70;
+  background: #101f23;
+  font-size: 13px;
+  color: var(--ledger-text);
+}
+.freight-next b { color: var(--ledger-brass); }
+.table .freight article { border-inline-start: 3px solid #839890; }
+.table .freight article[data-shipment="ready"] { border-inline-start-color: #f4c57d; }
+.table .freight article[data-shipment="delivered"] { border-inline-start-color: #a5d6b3; }
+.table .freight article small { font-size: 12px; }
+.port-directory ul { list-style: none; padding: 0; margin: 9px 0 0; }
+.port-directory li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding-block: 7px;
+  border-top: 1px solid #819b8b51;
+}
+.port-directory-mark {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--good);
+  color: #102126;
+}
+.port-directory small { display: block; color: var(--ledger-text); line-height: 1.4; }
+@media (max-width: 480px) {
+  .table .seat > strong { padding-inline: 3px; }
+  .table .freight-cover { min-height: 100px; align-content: end; }
+  .table .freight-cover h2 { font-size: 20px; }
+}

@@ -556,7 +556,7 @@ function construction(g,p,build){
       <button type="button" data-local="offer" data-recipe="${kind}">Negociar</button>
     </div>`:'';
     const hint=missing.some(Boolean)?'Falta '+bundleText(missing):build&&!available?(kind==='card'?'Mazo agotado':'Sin ubicación disponible'):build?'Disponible':buildInfo[kind];
-    return `<div class="recipe ${selected===kind?'chosen':''}"><div><b>${labels[kind]}</b><small aria-label="Coste ${free?'gratis':bundleText(recipe)}">${free?'Gratis · '+g.free+' restantes':recipe.map((n,i)=>n?`<span class="material ${p.hand[i]<n?'short':''}" title="${goods[i]}: tienes ${p.hand[i]} de ${n}">${glyph[i]} ${n}</span>`:'').join(' ')}</small><span class="recipe-hint">${hint}</span></div><button aria-label="${kind==='card'?'Comprar carta':'Construir '+labels[kind]}" data-pick="${kind}" ${!build||!available?'disabled':''}>${cardReady?'Comprar':chosen?'Cancelar':'Elegir'}</button>${help}</div>`;
+    return `<div class="recipe ${selected===kind?'chosen':''}"><span class="model-miniature" data-model="${kind}" aria-hidden="true"></span><div class="recipe-copy"><b>${labels[kind]}</b><small aria-label="Coste ${free?'gratis':bundleText(recipe)}">${free?'Gratis · '+g.free+' restantes':recipe.map((n,i)=>n?`<span class="material ${p.hand[i]<n?'short':''}" title="${goods[i]}: tienes ${p.hand[i]} de ${n}">${glyph[i]} ${n}</span>`:'').join(' ')}</small><span class="recipe-hint">${hint}</span></div><button aria-label="${kind==='card'?'Comprar carta':'Construir '+labels[kind]}" data-pick="${kind}" ${!build||!available?'disabled':''}>${cardReady?'Comprar':chosen?'Cancelar':'Elegir'}</button>${help}</div>`;
   }).join('')}</div>`;
 }
 function reserve(g,build){
@@ -646,13 +646,28 @@ function freightCard(g,p,order,index){
       if(!requirements.length&&!ready&&g.shipmentAccess?.[index])requirements.push('Embarca en tu fase de construcción');
     }
   }
-  return `<article><span class="good" style="--good:${terrain[order.g]}">${glyph[order.g]}</span>
+  return `<article data-shipment="${order.owner!==null?'delivered':ready?'ready':'waiting'}"><span class="good" style="--good:${terrain[order.g]}">${glyph[order.g]}</span>
     <div><b>${goods[order.g]}</b><small>${bundleText(order.cargo)} · ${order.owner===null?`Tu recompensa · ${reward} M + 1 influencia`:'Entregado'}</small>
       ${island?`<small>${island}</small>`:''}
       ${route?`<small>${freightEndpoints(g,route)}</small>`:''}</div>
     ${order.owner===null?`<button data-act="ship" data-at="${index}" ${ready?'':'disabled'}>Embarcar</button>`:`<span class="delivered">Enviado por ${esc(g.players[order.owner].name)}</span>`}
     ${requirements.length?`<ul class="freight-requirements">${requirements.map(text=>`<li>${text}</li>`).join('')}</ul>`:''}
   </article>`;
+}
+
+function portTrade(g,good){
+  const name=good<0?'Puerto general':`Puerto de ${goods[good]}`;
+  const benefit=g.bank?(good<0?'3:1 para cualquier material':'2:1 al entregar '+goods[good])
+    :(good<0?'Mejora la cotización de todos los materiales en 1 M':'Mejora la cotización de '+goods[good]+' en 2 M');
+  return {name,benefit};
+}
+
+function portDirectory(g){
+  const visible=[...new Set(g.map.ports.map(port=>port.g).filter(good=>good>=-1))].sort((a,b)=>a-b);
+  return `<details class="panel port-directory"><summary>Puertos de la costa</summary><ul>${visible.map(good=>{
+    const {name,benefit}=portTrade(g,good);
+    return `<li><span aria-hidden="true" class="port-directory-mark" style="--good:${terrain[good]??'#c9a36d'}">${glyph[good]??'⚓'}</span><div><b>${name}</b><small>${benefit}</small></div></li>`;
+  }).join('')}</ul></details>`;
 }
 
 function game(g,change){
@@ -670,7 +685,7 @@ function game(g,change){
   const specialtyPicker=chooseSpecialty?`<label class="specialty-picker">Especialización
     <select name="specialty"><option value="">Elige una ventaja</option>${Object.entries(specializations).map(([key,entry])=>`<option value="${key}">${entry.name}</option>`).join('')}</select>
     <small id="specialty-benefit">La especialización se mantiene toda la partida.</small></label>`:'';
-  const confirmation=canPreview?`<div class="placement-review"><div><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
+  const confirmation=canPreview?`<div class="placement-review"><div class="placement-copy" data-model="${preview.type}"><span class="model-miniature" data-model="${preview.type}" aria-hidden="true"></span><b>${labels[preview.type]}${preview.type==='fleet'?' · '+g.map.tiles[g.map.lanes[preview.at].tile].island:''}</b><span>${freePlacement?'Colocación gratis':bundleText(cost[preview.type])} · ${buildInfo[preview.type]}</span>
     ${['post','exchange'].includes(preview.type)?`<small>${siteProduction(g,preview.at)}</small>`:''}</div>${specialtyPicker}<button data-local="placement-cancel">Cancelar</button><button class="primary" data-local="placement-confirm" ${chooseSpecialty?'disabled':''}>Confirmar</button></div>`:'';
   const freeRoute=selected==='route'&&g.free;
   const missing=freeRoute?[]:cost[selected]?.map((n,i)=>Math.max(0,n-p.hand[i]))??[];
@@ -691,12 +706,12 @@ function game(g,change){
   const event=seasonAt(g);
   const announced=seasonAt(g,g.round+1);
   const tideWarning=event||announced?`<section class="season-report" aria-label="Eventos de temporada">${[event,announced].filter(Boolean).map(id=>`<div><small>${id===event?'Esta ronda':'Próxima ronda'}</small><b>${seasons[id].name}</b><span>${seasons[id].effect}</span></div>`).join('')}</section>`:'';
-  const marketBulletin=g.marketNews?.length?`<p class="market-bulletin">${g.marketNews.map(m=>`${goods[m.g]} ${m.delta>0?'↑':'↓'} · cosecha ${m.supply}, pedidos ${m.demand}`).join(' · ')}</p>`:'';
+  const marketBulletin=g.marketNews?.length?`<p class="market-bulletin"><b>Movimientos</b> ${g.marketNews.map(m=>`${goods[m.g]} ${m.delta>0?'↑':'↓'} · cosecha ${m.supply}, pedidos ${m.demand}`).join(' · ')}</p>`:'';
   const incoming=g.offers.filter(o=>o.to===me);
   const outgoing=g.offers.filter(o=>o.from===me);
   return `<div class="table">
   <div class="table-heading"><div><div class="eyebrow">${g.bank?'RESERVA CLÁSICA':localMode?'MESA LOCAL':'MESA '+room.code}</div><h1>La costa de Bruma</h1></div><div class="round"><span>${matchFormats[g.format]?.name??'Normal'} · RONDA</span><b>${String(g.round).padStart(2,'0')}</b></div></div>
-  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${playerColor(p,i)}"><i aria-hidden="true">${avatars[p.avatar]??''}</i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b><span>${p.count} mercancías · ${p.cardCount} ${p.cardCount===1?'carta':'cartas'}${g.bank?'':' · '+p.coins+' M'}${p.bot?' · '+(botProfiles[p.role]?.label??'Bot'):''}</span></div><strong title="Influencia">${p.points}<small>/${g.goal??10}</small></strong></div>`).join('')}</div>
+  <div class="seats" style="--players:${g.players.length}">${g.players.map((p,i)=>`<div class="seat ${g.active===i?'current':''}" style="--seat:${playerColor(p,i)}"><i aria-hidden="true">${avatars[p.avatar]??''}</i><div><b>${esc(p.name)}${i===me?' <small>Tú</small>':''}</b>${g.active===i?'<small class="seat-turn">En turno</small>':''}<span>${p.count} mercancías · ${p.cardCount} ${p.cardCount===1?'carta':'cartas'}${g.bank?'':' · '+p.coins+' M'}${p.bot?' · '+(botProfiles[p.role]?.label??'Bot'):''}</span></div><strong aria-label="${p.points} de ${g.goal??10} de influencia" title="Influencia">${p.points}<small>/${g.goal??10}</small></strong></div>`).join('')}</div>
   ${g.winner!==null?`<section class="victory" role="status"><span>✦</span><strong>${esc(g.players[g.winner].name)} gana la mesa</strong><button data-local="results">Ver estadísticas</button><button data-local="new-game">Nueva partida</button></section>`:''}
   ${incoming.length?`<section class="panel offers incoming-offers" aria-label="Ofertas recibidas"><h2>Ofertas recibidas</h2>${incoming.map(o=>`<div><b>${esc(g.players[o.from].name)}</b> ofrece ${bundleText(o.give)} por ${bundleText(o.get)}.${g.players[o.from].bot?' Responde antes de que el rival siga con su turno.':''} <button data-act="accept" data-offer="${o.id}">Aceptar</button> <button data-act="decline" data-offer="${o.id}">Rechazar</button> <button data-local="counter" data-offer="${o.id}">Contraoferta</button></div>`).join('')}</section>`:''}
   ${tideWarning}
@@ -711,9 +726,9 @@ function game(g,change){
     </div><button type="button" data-local="camera" aria-label="Cambiar ángulo del mapa">${['Oeste','Este','Vista aérea'][camera]}</button>
     ${sceneUnavailable?'':'<button type="button" data-local="map-style">Mapa 3D</button>'}</div></div>
     <div class="island-stage"><div class="island-markers"></div>${map(g)}</div><div id="map-tip" class="map-tip" role="status" hidden></div>${crossingPicker}${confirmation}${inventory}</section>
-  <aside class="side">${g.bank?reserve(g,build):`<section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} M por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}
-  <section class="panel hand" tabindex="-1" aria-label="Construcción"><h2 class="construction-header">Construcción</h2>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="quiet" data-local="cards">Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section></aside></div>
-  ${g.freight.length?`<section class="panel freight"><div class="panel-head"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></div><p>Los contratos costeros ordinarios salen de un puerto general o del producto principal. Para conectar O y P necesitas un edificio en cada extremo y tramos propios entre ambos. Los insulares requieren tu ruta marítima y un puesto en su muelle. Cada envío suma 1 de influencia.</p>${g.nextFreightRoute?`<p>Próxima ronda · ${freightEndpoints(g,g.nextFreightRoute)}</p>`:''}<div class="freight-list">${g.freight.map((order,index)=>freightCard(g,p,order,index)).join('')}</div></section>`:''}
+  <aside class="side"><section class="panel hand" tabindex="-1" aria-label="Construcción"><div class="panel-head"><h2 class="construction-header">Construcción</h2></div>${construction(g,p,build)}${ownedSpecialties.length?`<p class="owned-specialties">Tus bolsas: ${ownedSpecialties.join(', ')}</p>`:''}<div class="extras"><button class="card-drawer" data-local="cards"><span class="model-miniature" data-model="card" aria-hidden="true"></span>Cartas · ${p.cardCount}</button><button class="quiet" data-local="offer" ${g.phase!=='build'?'disabled':''}>Negociar ↔</button></div></section>
+${g.bank?reserve(g,build):`<section class="panel market"><div class="panel-head"><h2>Mercado</h2><span class="live">● EN VIVO</span></div><div class="quotes">${goods.map((name,i)=>`<div class="quote" data-quote="${i}" style="--good:${terrain[i]}"><span class="good" style="--good:${terrain[i]}">${glyph[i]}</span><div><b>${name}</b><small class="quote-value">${g.prices[i]} M por unidad${priceMove(g.history[i])}</small></div>${spark(g.history[i])}<div class="quote-actions"><button data-act="sell" data-g="${i}" ${!build||!p.hand[i]||p.flow[i]===1?'disabled':''} aria-label="Vender ${name} por ${g.quotes[i].sell}">− ${g.quotes[i].sell}</button><button data-act="buy" data-g="${i}" ${!build||p.coins<g.quotes[i].buy||p.flow[i]===-1?'disabled':''} aria-label="Comprar ${name} por ${g.quotes[i].buy}">+ ${g.quotes[i].buy}</button></div></div>`).join('')}</div><div class="market-foot">− Vender <span>+ Comprar</span></div>${marketBulletin}</section>`}${portDirectory(g)}</aside></div>
+  ${g.freight.length?`<section class="panel freight"><header class="freight-cover"><h2>Contratos de embarque</h2><span>${p.deliveries}/2 entregas</span></header><details class="freight-guide"><summary>Requisitos de embarque</summary><p>Los contratos costeros ordinarios salen de un puerto general o del producto principal. Para conectar O y P necesitas un edificio en cada extremo y tramos propios entre ambos. Los insulares requieren tu ruta marítima y un puesto en su muelle. Cada envío suma 1 de influencia.</p></details>${g.nextFreightRoute?`<div class="freight-next"><b>Próxima ronda</b><span>${freightEndpoints(g,g.nextFreightRoute)}</span></div>`:''}<div class="freight-list">${g.freight.map((order,index)=>freightCard(g,p,order,index)).join('')}</div></section>`:''}
 
   ${outgoing.length?`<section class="panel offers"><h2>Ofertas enviadas</h2>${outgoing.map(o=>`<div>Para <b>${esc(g.players[o.to].name)}</b> · ${bundleText(o.give)} por ${bundleText(o.get)}. <button data-act="cancel" data-offer="${o.id}">Retirar</button></div>`).join('')}</section>`:''}
   <section class="below"><div><h2>Distinciones</h2><p>Red comercial · ${p.network} de ${Math.max(5,...g.players.map(o=>o.network))} tramos <b>${g.awards.network===null?'Sin titular':esc(g.players[g.awards.network].name)}</b></p><p>${g.bank?'Auditorías · '+g.audits[me]+' jugadas':'Dominio del mercado · '+p.volume+' de '+Math.max(15,...g.players.map(o=>o.volume))+' unidades'} <b>${g.awards.market===null?'Sin titular':esc(g.players[g.awards.market].name)}</b></p></div><div><h2>Registro de mesa</h2>${g.log.slice(-4).reverse().map(n=>'<p>'+esc(n)+'</p>').join('')}</div></section>
@@ -730,7 +745,18 @@ function render(change){
   const focused=document.activeElement;
   const control=app.contains(focused)&&focused?.closest('.board-pane,.turn-guide')?focused.dataset:null;
   const selector=focused?.dataset.place!==undefined?`[data-type="${focused.dataset.type}"][data-place="${focused.dataset.place}"]`:null;
+  const disclosureSelectors=['.port-directory','.freight-guide'];
+  const disclosures=disclosureSelectors.map(selector=>{
+    const details=app.querySelector(selector);
+    return {selector,open:details?.open,focused:details?.querySelector('summary')===focused};
+  });
   app.innerHTML=room?.game?game(room.game,change):room?lobby():home();
+  for(const disclosure of disclosures){
+    const details=app.querySelector(disclosure.selector);
+    if(!details)continue;
+    if(disclosure.open)details.open=true;
+    if(disclosure.focused&&!dialog.open)details.querySelector('summary').focus({preventScroll:true});
+  }
   drawIsland(change);
   if(selector)activeMapTarget(selector)?.focus();
   else if(control&&!dialog.open){
@@ -1084,7 +1110,7 @@ document.addEventListener('click',async e=>{
     return modal('Cartas de influencia',cards.length?cards.map((entry,i)=>{
       const {name,effect}=cardDetails(g,entry);
       const unavailable=cardAvailability(g,room.me,entry);
-      return `<div class="card-row"><div><b>${name}</b><p>${effect}</p>
+      return `<div class="card-row"><span class="card-illustration card-thumb" data-kind="${Object.hasOwn(actionCards,entry.kind)?entry.kind:'prestige'}" aria-hidden="true"></span><div><b>${name}</b><p>${effect}</p>
         ${unavailable&&Object.hasOwn(actionCards,entry.kind)?`<small>${unavailable}</small>`:''}</div>
         ${Object.hasOwn(actionCards,entry.kind)?`<button data-card="${i}" ${unavailable?'disabled':''}>Jugar</button>`:''}</div>`;
     }).join(''):'<p>Todavía no tienes cartas.</p>');
@@ -1127,9 +1153,7 @@ function describeMap(target){
     tip.textContent=(activeFreightRoute(g)?.origin===Number(region)?'Origen del contrato · ':'')+tileName(g.map.tiles[Number(region)])+(g.auditor===Number(region)?'  |  Producción bloqueada':'');
   }else {
     const entry=g.map.ports.find(o=>o.e===Number(port));
-    const name=entry.g<0?'Puerto general':`Puerto de ${goods[entry.g]}`;
-    const benefit=g.bank?(entry.g<0?'3:1 para cualquier material':'2:1 al entregar '+goods[entry.g])
-      :(entry.g<0?'Mejora la cotización de todos los materiales en 1 M':'Mejora la cotización de '+goods[entry.g]+' en 2 M');
+    const {name,benefit}=portTrade(g,entry.g);
     tip.textContent=(activeFreightRoute(g)?.port===Number(port)?'Destino del contrato · ':'')+`${name} · ${benefit}`;
   }
   tip.hidden=false;
