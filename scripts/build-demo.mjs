@@ -1,7 +1,7 @@
 import {copyFile,mkdir,readdir,readFile,writeFile} from 'node:fs/promises';
 const src=new URL('../',import.meta.url);
 const output=new URL('./dist/',src);
-const files=['offline.html','style.css','app.mjs','engine.mjs','view.mjs','local.mjs','motion.mjs','sound.mjs','board3d.mjs','vendor/three.module.min.js','vendor/three.core.min.js','vendor/LICENSE','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg','art/cartas.png','market-surfaces.css','art/renders-overnight/miniaturas.webp'];
+const files=['offline.html','style.css','app.mjs','engine.mjs','view.mjs','local.mjs','motion.mjs','sound.mjs','board3d.mjs','vendor/three.module.min.js','vendor/three.core.min.js','vendor/LICENSE','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','art.css','art/bruma.jpg','art/terrain.jpg','art/mar-bruma.jpg','art/cartas.png','market-surfaces.css','art/renders-overnight/miniaturas.webp','art/renders-overnight/embarque.webp'];
 await mkdir(new URL('art/renders-overnight/',output),{recursive:true});
 await mkdir(new URL('vendor/',output),{recursive:true});
 await Promise.all(files.map(file=>copyFile(new URL(file,src),new URL(file,output))));

@@ -182,3 +182,90 @@
   .table .placement-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .table .placement-copy, .table .placement-review .specialty-picker { grid-column: 1 / -1; }
 }
+
+/* Keep the active build choices and shipping details easy to scan. */
+.table .hand .panel-head { margin-bottom: 10px; }
+.table .recipe > .model-miniature {
+  background-color: #253d3b;
+  box-shadow: inset 0 0 0 1px #b8cc9e42;
+}
+.table .recipe.chosen > .model-miniature { background-color: #53503a; }
+.table .recipe > button:not(:disabled) { border-color: #bc9868; }
+.table .recipe-copy > b { font-size: 14px; }
+.table .recipe-hint { color: #c6d5ca; }
+.table .seat > strong {
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #101d20;
+  border: 1px solid #9eb2a438;
+}
+.table .inventory > div { border-block-start: 2px solid #b8976c; }
+#dialog .card-thumb { width: 60px; height: 74px; }
+#dialog .card-row { grid-template-columns: 60px minmax(0, 1fr) auto; }
+
+.table .freight { padding-top: 0; }
+.table .freight-cover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 112px;
+  margin: 0 -13px 12px;
+  padding: 16px 13px;
+  border-radius: 7px 7px 0 0;
+  border-bottom: 1px solid #a99572;
+  background:
+    linear-gradient(90deg, #0b1a1df5, #0b1a1daa 53%, #0b1a1d2b),
+    linear-gradient(0deg, #0b1a1dd9, transparent),
+    url('./art/renders-overnight/embarque.webp') right 54% / min(100%, 720px) auto no-repeat,
+    #122327;
+}
+.freight-cover span { color: #f9e2b9; font-size: 13px; }
+.freight-guide summary, .port-directory summary {
+  cursor: pointer;
+  color: var(--ledger-brass);
+  font-weight: 700;
+}
+.freight-guide summary { padding: 4px 0; font-size: 13px; }
+.freight-guide p { color: var(--ledger-text); font-size: 13px; line-height: 1.55; }
+.freight-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  border-inline-start: 2px solid #b99c70;
+  background: #101f23;
+  font-size: 13px;
+  color: var(--ledger-text);
+}
+.freight-next b { color: var(--ledger-brass); }
+.table .freight article { border-inline-start: 3px solid #839890; }
+.table .freight article[data-shipment="ready"] { border-inline-start-color: #f4c57d; }
+.table .freight article[data-shipment="delivered"] { border-inline-start-color: #a5d6b3; }
+.table .freight article small { font-size: 12px; }
+.port-directory ul { list-style: none; padding: 0; margin: 9px 0 0; }
+.port-directory li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding-block: 7px;
+  border-top: 1px solid #819b8b51;
+}
+.port-directory-mark {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--good);
+  color: #102126;
+}
+.port-directory small { display: block; color: var(--ledger-text); line-height: 1.4; }
+@media (max-width: 480px) {
+  .table .seat > strong { padding-inline: 3px; }
+  .table .freight-cover { min-height: 100px; align-content: end; }
+  .table .freight-cover h2 { font-size: 20px; }
+}
